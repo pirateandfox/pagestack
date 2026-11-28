@@ -345,6 +345,12 @@ export const collections = {
     label: 'Posts', singular: 'post', dir: 'src/content/blog', url: (slug) => `/${slug}/`,
     fields: { title: { type: 'text', label: 'Title' }, draft: { type: 'boolean', label: 'Draft' }, date: { type: 'date', label: 'Date', required: true }, tags: { type: 'tags', label: 'Tags' } },
   },
+  events: {
+    label: 'Events', singular: 'event', dir: 'src/content/events',
+    fields: { title: { type: 'text', label: 'Title' }, start: { type: 'date', label: 'Starts' }, repeat: { type: 'select', label: 'Repeats', options: [/* … */] } },
+    // The list screen: by `start`, soonest first, with Upcoming and Past tabs (see "Collection lists" below)
+    list: { date: 'start', order: 'upcoming', repeats: (data, now) => (data.repeat === 'none' ? null : { label: 'Every week', next: nextStart(data, now) }) },
+  },
 };
 
 export const globals = {
@@ -364,6 +370,20 @@ export const sampleContent = {
   globals: { menus: { announcement: '' } },
 };
 ```
+
+#### Collection lists
+
+A collection's screen lists its items by a date: `list.date`, else a field named `date`, else its first
+date field. By default the newest comes first, which suits posts. `list.order: 'upcoming'` suits events:
+soonest first on an **Upcoming** tab, and anything dated before today on a **Past** tab, most recent
+first. Today is the editor's own date, and an item stays upcoming all day.
+
+Only the site knows its repeat rules, so for items that come round again, give `list.repeats(data, now)`.
+`data` is the item's raw frontmatter and `now` is the current moment. Return `null` for a one-off.
+Otherwise return a `label` shown beside the item (e.g. "Every Tuesday") and `next`: the date to list it
+by, the next one, or the last one once it has ended (local time as stored, or a `Date` holding it in
+its UTC fields). The list shows "Next" (or "Last") before that date. If the function throws, the item
+is listed by its stored date.
 
 #### Sample content
 

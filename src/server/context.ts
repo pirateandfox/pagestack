@@ -10,6 +10,7 @@ import { codeValues, sanitizeDoc, sanitizeNode } from '../core/sanitize';
 import type { CleanOptions } from '../core/sanitize';
 import { parseUsers, serializeUsers } from '../core/users';
 import { parseMarkdown } from '../core/frontmatter';
+import { listRow, sortRows, type ListRow } from '../core/listing';
 import type { EditorUser, Role, UsersFile } from '../core/users';
 import { publicPath, RESERVED_SLUGS } from '../core/pages';
 import type { SavedPattern } from '../core/insert';
@@ -93,15 +94,14 @@ export async function whereUsed(src: string): Promise<{ title: string; href: str
 }
 
 // ---- collections (Markdown folders) ----
-export interface ItemSummary { slug: string; title: string; date: string; draft: boolean }
+export type ItemSummary = ListRow;
+/** A collection's items, in the order its list shows them (`list.order`). */
 export async function listItems(c: CollectionDoc): Promise<ItemSummary[]> {
-  const out: ItemSummary[] = [];
-  for (const { name, content } of (await storage().readDirs([c.dir]))[c.dir]) {
-    if (!name.endsWith('.md')) continue;
-    const { data } = parseMarkdown(content);
-    out.push({ slug: name.slice(0, -3), title: String(data.title ?? name), date: String(data.date ?? ''), draft: data.draft === true });
-  }
-  return out.sort((a, b) => b.date.localeCompare(a.date));
+  const now = new Date();
+  const rows = (await storage().readDirs([c.dir]))[c.dir]
+    .filter((f) => f.name.endsWith('.md'))
+    .map((f) => listRow(c, f.name.slice(0, -3), parseMarkdown(f.content).data, now));
+  return sortRows(rows, c.list?.order);
 }
 
 export const reservedSlugs = () => [...RESERVED_SLUGS, ...opts.reservedSlugs];

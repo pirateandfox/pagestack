@@ -51,9 +51,10 @@ const boot = {
     </header>
     <div class="ps-item__grid">
       <main>
+        {/* In the page view only when the site's layout doesn't mark its title for editing in place. */}
+        <input id="ps-item-title" class="ps-item__title" type="text" placeholder="Add title" aria-label="Title" />
         {boot.preview && <div class="ps-item__page" id="ps-item-page" hidden><iframe id="ps-item-frame" title="Page preview" sandbox="allow-same-origin"></iframe></div>}
         <div id="ps-item-md">
-        <input id="ps-item-title" class="ps-item__title" type="text" placeholder="Add title" aria-label="Title" />
         <div class="ps-mdbar" id="ps-mdbar" role="toolbar" aria-label="Formatting"></div>
         <div class="ps-mdsplit">
           <textarea id="ps-item-body" aria-label="Content in Markdown" spellcheck="true"></textarea>

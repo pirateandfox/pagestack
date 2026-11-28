@@ -2,6 +2,7 @@
 // /edit/collection/<id> — the items of a Markdown collection, e.g. blog posts.
 import { collections, listItems, opts, reservedSlugs } from '../server/context';
 import { askedOnAdd } from '../core/required';
+import { formatDate } from '../core/listing';
 import Nav from './Nav.astro';
 import '../client/shell.css';
 export const prerender = false;
@@ -10,7 +11,9 @@ if (!Object.hasOwn(collections, id)) return new Response('No such collection', {
 const c = collections[id];
 const items = await listItems(c);
 const singular = c.singular ?? 'item';
-const boot = { id, singular, slugs: items.map((i) => i.slug), reserved: reservedSlugs(), ask: askedOnAdd(c.fields) };
+const upcoming = c.list?.order === 'upcoming';
+const year = new Date().getFullYear();
+const boot = { id, singular, slugs: items.map((i) => i.slug), reserved: reservedSlugs(), ask: askedOnAdd(c.fields), upcoming };
 ---
 <!doctype html>
 <html lang="en">
@@ -28,11 +31,20 @@ const boot = { id, singular, slugs: items.map((i) => i.slug), reserved: reserved
         <div><h1>{c.label} <span class="ps-muted">{items.length}</span></h1></div>
         {c.create !== false && <button type="button" id="ps-add-item" class="ps-btn ps-btn--primary">Add {singular}</button>}
       </header>
+      {upcoming && (
+        <div class="ps-listtabs" role="tablist" aria-label={c.label}>
+          <button type="button" role="tab" id="ps-tab-upcoming" aria-selected="true" data-tab="upcoming">Upcoming <span class="ps-muted" data-count></span></button>
+          <button type="button" role="tab" id="ps-tab-past" aria-selected="false" data-tab="past">Past <span class="ps-muted" data-count></span></button>
+        </div>
+      )}
       <div class="ps-index__tools"><input type="search" id="ps-page-search" placeholder={`Search ${c.label.toLowerCase()}`} aria-label="Search" /></div>
       <ul class="ps-pagelist" id="ps-pagelist">
         {items.map((i) => (
-          <li data-slug={i.slug} data-search={`${i.title} ${i.slug}`.toLowerCase()}>
-            <a class="ps-pagelist__edit" href={`/edit/collection/${id}/${i.slug}`}><strong>{i.title}{i.draft && <span class="ps-pill">Draft</span>}</strong><span class="ps-muted">{i.date.slice(0, 10)}</span></a>
+          <li data-slug={i.slug} data-date={i.date} data-search={`${i.title} ${i.slug}`.toLowerCase()}>
+            <a class="ps-pagelist__edit" href={`/edit/collection/${id}/${i.slug}`}>
+              <strong>{i.title}{i.draft && <span class="ps-pill">Draft</span>}{i.repeats && <span class="ps-pill ps-pill--repeats" title="Repeats">↻ {i.repeats}</span>}</strong>
+              <span class="ps-muted">{i.repeats && i.date && <span data-when>Next </span>}{i.date ? formatDate(i.date, year) : 'No date'}</span>
+            </a>
             <div class="ps-pagelist__actions">
               {!i.draft && c.url && <a class="ps-btn ps-btn--small ps-btn--ghost" href={`/edit/site?path=${encodeURIComponent(c.url(i.slug))}`}>View</a>}
               <button type="button" class="ps-btn ps-btn--small ps-btn--ghost ps-btn--danger" data-delete={i.slug}>Delete</button>
@@ -41,6 +53,7 @@ const boot = { id, singular, slugs: items.map((i) => i.slug), reserved: reserved
         ))}
       </ul>
       <p id="ps-no-match" class="ps-muted" hidden>Nothing matches.</p>
+      {upcoming && <p id="ps-tab-empty" class="ps-muted" hidden></p>}
     </main>
     <div id="ps-modal-root"></div>
     <script is:inline set:html={`window.__PS_COLLECTION__ = ${JSON.stringify(boot).replace(/</g, '\\u003c')};`} />

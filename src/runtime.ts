@@ -133,6 +133,25 @@ export interface CollectionDoc {
   url?: (slug: string) => string;
   /** false hides Add, for a fixed set of items. Otherwise new items start from each field's `default`. */
   create?: boolean;
+  /** How the list screen orders and labels items. Without it: newest first, by `date` or else the first date field. */
+  list?: CollectionList;
+}
+
+/** The list screen of a collection (`CollectionDoc.list`). */
+export interface CollectionList {
+  /** The date field items are listed by. Default: `date`, else the first `date` field. */
+  date?: string;
+  /**
+   * `newest` (default): newest first, for posts. `upcoming`: for events. Soonest first on an
+   * Upcoming tab, and what was dated before today on a Past tab, most recent first.
+   */
+  order?: 'newest' | 'upcoming';
+  /**
+   * For items that come round again. Return null for a one-off. Otherwise return `label`, shown
+   * beside the item (e.g. "Every week"), and `next`: the date it is listed by, the next one from
+   * `now` or the last one when there are no more (a local date or `Date`, as stored).
+   */
+  repeats?: (data: Record<string, any>, now: Date) => { label: string; next?: string | Date | null } | null | undefined;
 }
 
 /** A starting point offered by "Add page". */

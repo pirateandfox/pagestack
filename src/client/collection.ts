@@ -1,12 +1,13 @@
 // The list of a collection: add, delete, search.
 import { slugify, uniqueSlug } from '../core/pages';
+import { isPast } from '../core/listing';
 import { missingFields } from '../core/required';
 import type { Field } from '../runtime';
 import { renderForm, showMissing } from './form';
 import { pickImage } from './picker';
 import { confirmDialog, dialog, promptDialog, toast } from './ui';
 
-const boot = (window as any).__PS_COLLECTION__ as { id: string; singular: string; slugs: string[]; reserved: string[]; ask: Record<string, Field> };
+const boot = (window as any).__PS_COLLECTION__ as { id: string; singular: string; slugs: string[]; reserved: string[]; ask: Record<string, Field>; upcoming: boolean };
 const api = `/api/editor/collection/${boot.id}`;
 
 document.getElementById('ps-add-item')?.addEventListener('click', async () => {
@@ -62,13 +63,48 @@ document.getElementById('ps-pagelist')!.addEventListener('click', async (e) => {
   const data = await res.json();
   if (!res.ok) { toast(data.error || 'Delete failed', 'error'); return; }
   row.remove();
+  filter();
   toast(`Deleted ${name}.`, 'ok');
 });
 
+const list = document.getElementById('ps-pagelist')!;
+const rows = () => [...list.querySelectorAll<HTMLElement>(':scope > li')];
 const search = document.getElementById('ps-page-search') as HTMLInputElement;
-search.addEventListener('input', () => {
+let tab: 'upcoming' | 'past' | null = null;
+
+// Upcoming / Past, by this computer's date. The server sends rows soonest first; Past shows the most recent first.
+if (boot.upcoming) {
+  const today = localNow().slice(0, 10);
+  const past = rows().filter((li) => isPast(li.dataset.date!, today));
+  for (const li of past) { li.dataset.past = ''; const w = li.querySelector('[data-when]'); if (w) w.textContent = 'Last '; }
+  for (const li of past.reverse()) list.append(li);
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+  const show = (t: 'upcoming' | 'past') => {
+    tab = t;
+    for (const b of tabs) b.setAttribute('aria-selected', String(b.dataset.tab === t));
+    history.replaceState(null, '', t === 'past' ? '#past' : location.pathname + location.search);
+    filter();
+  };
+  tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab as 'upcoming' | 'past')));
+  show(location.hash === '#past' ? 'past' : 'upcoming');
+}
+
+function filter() {
   const q = search.value.trim().toLowerCase();
-  let shown = 0;
-  document.querySelectorAll<HTMLElement>('#ps-pagelist > li').forEach((li) => { const on = li.dataset.search!.includes(q); li.hidden = !on; if (on) shown++; });
-  document.getElementById('ps-no-match')!.hidden = shown > 0;
-});
+  let shown = 0, inTab = 0;
+  const counts = { upcoming: 0, past: 0 };
+  for (const li of rows()) {
+    const t = li.dataset.past !== undefined ? 'past' : 'upcoming';
+    counts[t]++;
+    const mine = !tab || t === tab;
+    if (mine) inTab++;
+    const on = mine && li.dataset.search!.includes(q);
+    li.hidden = !on;
+    if (on) shown++;
+  }
+  document.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { b.querySelector('[data-count]')!.textContent = String(counts[b.dataset.tab as 'upcoming' | 'past']); });
+  const empty = document.getElementById('ps-tab-empty');
+  if (empty) { empty.hidden = inTab > 0; empty.textContent = tab === 'past' ? 'Nothing in the past.' : 'Nothing coming up.'; }
+  document.getElementById('ps-no-match')!.hidden = shown > 0 || inTab === 0;
+}
+search.addEventListener('input', filter);

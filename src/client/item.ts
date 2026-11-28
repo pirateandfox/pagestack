@@ -230,6 +230,11 @@ function setMode(m: 'page' | 'markdown') {
   document.querySelectorAll<HTMLElement>('.ps-seg__btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   try { localStorage.setItem('ps-item-mode', m); } catch { /* private mode */ }
   if (m === 'page') { if (!frame.src) frame.src = previewUrl; else if (frameReady) renderPage(); }
+  titleBox();
+}
+/** In the page view the title is edited where the layout shows it, if it marks it (`itemField`); otherwise in the box above. */
+function titleBox() {
+  title.hidden = mode === 'page' && (!frameReady || !!fdoc().querySelector('[data-ps-field="title"]'));
 }
 function schedulePage(ms = 300) { if (frame && mode === 'page') { clearTimeout(pageTimer); pageTimer = setTimeout(renderPage, ms); } }
 
@@ -247,6 +252,7 @@ async function renderPage(): Promise<boolean> {
   fdoc().body.innerHTML = fresh.body.innerHTML;
   fdoc().body.className = fresh.body.className;
   win.scrollTo(0, y);
+  titleBox();
   return true;
 }
 
@@ -406,6 +412,7 @@ if (frame) {
     d.defaultView?.addEventListener('scroll', () => { if (plus) plus.hidden = true; });
     d.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (inline.isActive) inline.stop(true); if (dirty) save(); } });
     frameReady = true;
+    titleBox();
     if (dirty) renderPage();
   });
   document.querySelectorAll<HTMLElement>('.ps-seg__btn').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode as 'page' | 'markdown')));

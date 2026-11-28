@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-beta.21 — 2026-11-28
+
+- **An item's title can always be edited.** In the page view the Title box was hidden, and the title could only be edited by clicking it on the page, which needs the site's layout to mark it with `itemField(editing, 'title')`. A layout that didn't left the title uneditable there. Now the Title box shows above the page whenever the page has no editable title. Sites should still mark their heading, so the title is edited in place.
+- **Collection lists in date order, with Upcoming and Past tabs for events.** A list used to sort only by a field named `date`, so a collection dated by another field (events by `start`) came out in file order. It now uses `list.date`, else `date`, else the first date field. Each item shows its date with the weekday and time. A new optional `list` on a collection (type `CollectionList` in the runtime): `order: 'upcoming'` lists soonest first, and moves anything dated before today, by the editor's clock, to a Past tab. `repeats(data, now)` lets the site say an item repeats, how often (shown as a label) and its next date, which it is listed by. See README, "Collection lists". Without `list`, posts are listed as before. `GET /api/editor/collection/<id>` returns items in that order, with `date` taken from the list's field and `repeats` on repeating items.
+
 ## 0.1.0-beta.20 — 2026-11-27
 
 - **`@pirateandfox/pagestack/live` has TypeScript types.** `live.d.mts` declares `liveEntries()` and a `LiveEntry` type, so `astro check` no longer reports the import as untyped. Hosts that added their own `declare module '@pirateandfox/pagestack/live'` can delete it. No runtime change.
