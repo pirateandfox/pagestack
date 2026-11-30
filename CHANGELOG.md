@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-beta.22 — 2026-11-29
+
+- **Globals in the editor show what is saved, through `liveGlobal`.** A component that imported a global (`import menus from '../data/menus.json'`) got the copy built into the editor, so on a deployed editor the header, footer and banners in previews, Browse and `liveRoutes` pages showed the global as of the editor's last deploy. A change saved since, in the editor's global screen, by a commit or by an automation, showed on the public site but not in the editor. New in `@pirateandfox/pagestack/live`: `liveGlobal(id, importedFile)` returns the file as stored now inside an editor request, and the imported file everywhere else, so the public build is unchanged. A missing or invalid stored file also gives the imported file. On GitHub storage all globals are read in one request and kept until the branch moves. Hosts opt in by switching their imports; see README, "Globals in the editor". Changes to a site's code still need the editor redeployed.
+- **`examples/bakery`** reads `site` through `liveGlobal`.
+
 ## 0.1.0-beta.21 — 2026-11-28
 
 - **An item's title can always be edited.** In the page view the Title box was hidden, and the title could only be edited by clicking it on the page, which needs the site's layout to mark it with `itemField(editing, 'title')`. A layout that didn't left the title uneditable there. Now the Title box shows above the page whenever the page has no editable title. Sites should still mark their heading, so the title is edited in place.

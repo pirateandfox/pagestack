@@ -499,6 +499,28 @@ able to render where the editor runs (on Workers: no `node:fs`, and nothing from
 until the branch moves, so a list costs one request to GitHub once the first one has warmed up.
 These pages show unpublished work, so they need a signed-in editor.
 
+### Globals in the editor (`liveGlobal`)
+
+A component that imports a global directly (`import menus from '../data/menus.json'`) gets the copy
+Vite built into the editor. On a deployed editor, its header, footer and banners, in previews, Browse
+and `liveRoutes` pages, then show the global as it was when the editor was deployed. A change saved
+since, in the editor's own global screen, by a commit or by an automation, is on the public site but
+not in the editor until it is deployed again. Read globals through `liveGlobal` instead:
+
+```astro
+---
+import menusFile from '../data/menus.json';
+import { liveGlobal } from '@pirateandfox/pagestack/live';
+const menus = await liveGlobal('menus', menusFile);
+---
+```
+
+The id is the global's key in `globals`. Inside an editor request `liveGlobal` returns the file as
+stored now; everywhere else (the public build, prerendering, `astro dev` without the editor) it
+returns the imported file, so the public site is unchanged. A stored file that is missing or isn't
+valid JSON also gives the imported file. On GitHub storage every global is read in one request and
+kept until the branch moves.
+
 ## Security
 
 Everything an editor sends is treated as untrusted. On save, every field is cleaned by its type,
@@ -618,6 +640,10 @@ with; the public site is still deployed separately from the same repo as static 
 built site pages are served as plain files, without a sign-in; put the host behind an access proxy
 if staged work must stay private.) Every
 editor response is `noindex` and `no-store`.
+
+In the editor, globals imported directly show the copy from the editor's last deploy; read them
+through `liveGlobal` (see "Globals in the editor"). Changes to the site's code and sections still need
+a redeploy of the editor.
 
 ## Options
 

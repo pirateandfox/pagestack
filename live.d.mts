@@ -22,3 +22,13 @@ export function liveEntries(
   collection: string,
   schema?: { parse(data: unknown): any },
 ): Promise<LiveEntry[] | null>;
+
+/**
+ * On the editor's server (its previews, Browse, `liveRoutes` pages): the global's JSON as stored now.
+ * Everywhere else, including the public build, and when the stored file is missing or invalid:
+ * `fallback`, the statically imported file.
+ *
+ * @param id The editor's global id (a key of `globals` in the sections module).
+ * @param fallback The statically imported file.
+ */
+export function liveGlobal<T>(id: string, fallback: T): Promise<T>;

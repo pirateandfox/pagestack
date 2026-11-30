@@ -1,12 +1,15 @@
 ---
 // The site frame: announcement bar, header, footer. Every page (block pages, news) renders inside it.
-import site from '../data/site.json';
+import siteFile from '../data/site.json';
+import { liveGlobal } from '@pirateandfox/pagestack/live';
 import Logo from '../components/Logo.astro';
 import '../styles/global.css';
 interface Props { title: string; description?: string; announcement?: boolean }
 const { title, description, announcement = true } = Astro.props;
 const here = Astro.url.pathname.replace(/\/?$/, '/');
 const year = new Date().getFullYear();
+// In the editor, the file as saved; in the public build, the imported copy.
+const site = await liveGlobal('site', siteFile);
 ---
 <!doctype html>
 <html lang="en">

@@ -8,6 +8,9 @@
 //   import { liveEntries } from '@pirateandfox/pagestack/live';
 //   const all = (await liveEntries('articles', articleSchema)) ?? (await getCollection('articles'));
 //
+// Globals (menus, footer, site details) work the same way through `liveGlobal`: the file as stored
+// now on the editor's server, the statically imported copy everywhere else.
+//
 // Plain JavaScript with no imports, so a public build that never loads the editor can import it.
 
 /**
@@ -27,4 +30,24 @@ export async function liveEntries(collection, schema) {
     try { out.push(schema ? { ...e, data: schema.parse(e.data) } : e); } catch { /* skipped */ }
   }
   return out;
+}
+
+/**
+ * A global's JSON as stored now, on the editor's server (its previews, Browse, `liveRoutes` pages);
+ * `fallback` everywhere else: the public build, prerendering, astro dev without the editor. Also
+ * `fallback` when the stored file is missing or isn't valid JSON.
+ *
+ *   import menusFile from '../data/menus.json';
+ *   import { liveGlobal } from '@pirateandfox/pagestack/live';
+ *   const menus = await liveGlobal('menus', menusFile);
+ *
+ * @template T
+ * @param {string} id The editor's global id (a key of `globals` in the sections module).
+ * @param {T} fallback The statically imported file.
+ * @returns {Promise<T>}
+ */
+export async function liveGlobal(id, fallback) {
+  const live = /** @type {any} */ (globalThis).__PS_LIVE_GLOBAL__;
+  if (typeof live !== 'function') return fallback;
+  try { return (await live(id)) ?? fallback; } catch { return fallback; }
 }

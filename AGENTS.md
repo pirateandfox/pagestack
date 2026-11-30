@@ -13,7 +13,7 @@ Read this before changing anything. The non-negotiables are in section 6.
 ```
 index.mjs              the Astro integration: options, virtual modules, injected routes, middleware, adapter handling
 bin/invite.mjs         CLI `pagestack-invite`: mints a one-time passkey invite link (plain JS, no deps)
-live.mjs               `@pirateandfox/pagestack/live`: liveEntries() for host list pages, typed by live.d.mts (plain JS, no imports, so a
+live.mjs               `@pirateandfox/pagestack/live`: liveEntries() for host list pages, liveGlobal() for globals, typed by live.d.mts (plain JS, no imports, so a
                        public build that never loads the editor can import it)
 src/runtime.ts         the ONLY module hosts import at render time: types, nodeAttrs/fieldAttrs/child, newId, withDefaults, staticPages
 src/core/              pure logic, unit-tested, no DOM/Node: schema (validate, form groups), required (what is still to fill in), patch (undo/redo ops),
@@ -23,7 +23,7 @@ src/core/              pure logic, unit-tested, no DOM/Node: schema (validate, f
                        tokens, sessions), users (editor-users.json model)
 src/server/            context.ts (resolved options, storage instance, page IO), middleware.ts (auth guard),
                        webauthn.ts (passkey ceremonies), browse.ts (site path -> what Browse shows and edits),
-                       live.ts (collections read from storage for liveRoutes pages)
+                       live.ts (collections and globals read from storage for editor-rendered pages)
 src/routes/            edit-index.astro (/edit), edit-page.astro (/edit/<slug>, the shell), edit-global.astro
                        (/edit/global/<id>), edit-media, edit-users, edit-collection, edit-item, edit-site (/edit/site, Browse), Nav.astro, preview.astro
                        (/edit/preview/<slug>, renders the host's page in edit mode), login.astro, enroll.astro,
