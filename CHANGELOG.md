@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.23 — 2026-11-30
 
 - **Full documentation in `docs/`.** 33 pages: getting started, building a site (pages, blocks, every field type and setting, collections, item previews, globals, live list pages, media, sample content), a guide for the people who edit, deploying (GitHub storage and publishing, Cloudflare Workers, Node, sign-in, automation) and a reference (every option, the runtime and live APIs, environment variables, the command line, routes, security). They ship in the npm package and will be published at pagestack.dev/docs. The README's guide is now a short introduction that links to them.
 - `test/docs.test.ts` fails when an option, field type, field setting, schema key, runtime export, environment variable, CLI flag or route has no docs, when a documented option no longer exists, or when a link between pages breaks.
