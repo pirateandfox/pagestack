@@ -55,7 +55,7 @@ The host passes two files to the integration:
   `collections` (Markdown folders).
 
 Pages the editor adds need the host to render `src/content/pages/**/*.json` from one catch-all route
-using `staticPages()`, which also leaves out drafts. See README.
+using `staticPages()`, which also leaves out drafts. See `docs/build/pages.md`.
 
 The host's components mark up what is editable with the runtime helpers:
 `{...nodeAttrs(edit, node)}` on each node's root element, `{...fieldAttrs(edit, 'name', 'text'|'richtext'|'image')}`
@@ -192,6 +192,11 @@ Notes:
   explicitly. The `github` storage commits to `github.branch` and can open a PR instead.
 - **Security before convenience.** `auth: 'none'` is refused in builds. New routes go behind the
   middleware. Validate every page on save (`validateDoc`). Treat uploaded files and rich text as untrusted.
+- **The docs change with the code.** `docs/` is the full documentation (published at
+  pagestack.dev/docs). A change people can see (an option, a field setting, a route, an editor
+  screen) updates its page in the same commit. `test/docs.test.ts` fails on an option, field type,
+  schema key, runtime export, environment variable or route with no docs, and on broken links
+  between pages. Pages link to each other as relative `.md` files, so they read on GitHub too.
 - **Keep the host contract stable.** `src/runtime.ts` exports, option names, route paths, the
   `data-ps-*` attributes, the page JSON shape and `editor-users.json` are public API. Changing them
   is a major (or, pre-1.0, a clearly flagged minor) with a migration note.

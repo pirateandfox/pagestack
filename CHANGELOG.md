@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Full documentation in `docs/`.** 33 pages: getting started, building a site (pages, blocks, every field type and setting, collections, item previews, globals, live list pages, media, sample content), a guide for the people who edit, deploying (GitHub storage and publishing, Cloudflare Workers, Node, sign-in, automation) and a reference (every option, the runtime and live APIs, environment variables, the command line, routes, security). They ship in the npm package and will be published at pagestack.dev/docs. The README's guide is now a short introduction that links to them.
+- `test/docs.test.ts` fails when an option, field type, field setting, schema key, runtime export, environment variable, CLI flag or route has no docs, when a documented option no longer exists, or when a link between pages breaks.
+- `interactiveSelector` and `liveRoutes` were missing from the README's options table; both are in the new reference. `liveRoutes` is in the options' JSDoc too.
+
 ## 0.1.0-beta.22 — 2026-11-29
 
 - **Globals in the editor show what is saved, through `liveGlobal`.** A component that imported a global (`import menus from '../data/menus.json'`) got the copy built into the editor, so on a deployed editor the header, footer and banners in previews, Browse and `liveRoutes` pages showed the global as of the editor's last deploy. A change saved since, in the editor's global screen, by a commit or by an automation, showed on the public site but not in the editor. New in `@pirateandfox/pagestack/live`: `liveGlobal(id, importedFile)` returns the file as stored now inside an editor request, and the imported file everywhere else, so the public build is unchanged. A missing or invalid stored file also gives the imported file. On GitHub storage all globals are read in one request and kept until the branch moves. Hosts opt in by switching their imports; see README, "Globals in the editor". Changes to a site's code still need the editor redeployed.

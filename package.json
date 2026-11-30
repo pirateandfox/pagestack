@@ -21,6 +21,7 @@
     "live.mjs",
     "live.d.mts",
     "bin",
+    "docs/**/*.md",
     "src",
     "CHANGELOG.md"
   ],

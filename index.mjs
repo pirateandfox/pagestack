@@ -69,6 +69,8 @@ const route = (file) => new URL(`./src/routes/${file}`, import.meta.url);
  *   `branch` is where saves go. With `live` (the branch the public site builds from), saves stay on
  *   `branch` as staging and a Go live button puts them on `live` in one step; `stagingUrl` links to
  *   a preview of the staging branch. `pullRequest` opens a PR per save instead.
+ * @property {string[]} [liveRoutes]  Site paths ('/', '/blog') rendered on request in the editor's build, from saved
+ *                        content, so list pages show new posts without a redeploy. Read collections with liveEntries.
  * @property {'site'|'all'} [previewScripts='site']  Scripts in the block editor's preview: 'site' runs the site's own and blocks other origins (analytics, captchas, widgets); 'all' allows everything.
  * @property {boolean} [enabled]  Default: EDITOR=dev or EDITOR=1 (exact values: $EDITOR is also the shell's text editor). Off otherwise, in dev too.
  * @property {string} [siteName]  Shown in the editor chrome.
