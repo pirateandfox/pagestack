@@ -55,7 +55,7 @@ Host sites pin an npm version and bump when they want a new one.
 - Scheduled publish (commit now, merge at a time) via a GitHub Action.
 - Image focal point + crop presets.
 - Multi-site: one editor deployment, several repos.
-- **Comments on posts**, for sites moving from WordPress whose blogs are still in use. Today old comments move as a read-only archive under their posts. The likely shape: a small Worker takes new comments and holds them for approval, approving one in the editor commits it next to its post, and the site stays static. Build it when a client who needs it comes along.
+- **Comments on posts**, for sites moving from WordPress whose blogs are still in use. Approved comments are files in the host's repo, built into each post, so the site stays static. Holding new comments for approval is done by a separate comment service outside this package (it needs storage, which this package doesn't use). Possible here later: an optional editor screen to moderate comments from that service.
 
 ## Non-goals
 
