@@ -47,6 +47,15 @@ the [Using the editor](editor/tour.md) pages are also fine to hand to the people
 - [Sign-in](deploy/sign-in.md): passkeys, invites, or a login proxy.
 - [Automation](deploy/automation.md): redeploying the editor and keeping branches in step.
 
+## Go live
+
+- [Go live for free](live/overview.md): GitHub, Cloudflare and Resend, and the steps in order.
+- [Connect the repo to Cloudflare Pages](live/cloudflare-pages.md): every push rebuilds the site.
+- [Connect the forms](live/forms.md): Resend for delivery, Turnstile against spam.
+- [Move the domain](live/domain.md): DNS to Cloudflare without breaking email.
+- [Hand a site over](live/handover.md): build in your accounts, give the owner everything.
+- [Getting help from Claude Code](live/claude-code.md): prompts that never need an access key.
+
 ## Reference
 
 - [Integration options](reference/options.md)

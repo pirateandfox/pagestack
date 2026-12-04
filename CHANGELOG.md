@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-beta.24 — 2026-12-04
+
+- **Docs: Go live.** Six new pages on putting a starter site online for free, by hand in each service's dashboard: connecting the repo to Cloudflare Pages, forms through Resend with a sending-only key and Turnstile against spam, moving the domain's DNS to Cloudflare without losing its email records, handing a site over to its owner, and prompts for Claude Code that never need an access key. No code changes.
+
 ## 0.1.0-beta.23 — 2026-11-30
 
 - **Full documentation in `docs/`.** 33 pages: getting started, building a site (pages, blocks, every field type and setting, collections, item previews, globals, live list pages, media, sample content), a guide for the people who edit, deploying (GitHub storage and publishing, Cloudflare Workers, Node, sign-in, automation) and a reference (every option, the runtime and live APIs, environment variables, the command line, routes, security). They ship in the npm package and will be published at pagestack.dev/docs. The README's guide is now a short introduction that links to them.
