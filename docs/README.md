@@ -53,7 +53,7 @@ the [Using the editor](editor/tour.md) pages are also fine to hand to the people
 - [Connect the repo to Cloudflare Pages](live/cloudflare-pages.md): every push rebuilds the site.
 - [Connect the forms](live/forms.md): Resend for delivery, Turnstile against spam.
 - [Move the domain](live/domain.md): DNS to Cloudflare without breaking email.
-- [Hand a site over](live/handover.md): build in your accounts, give the owner everything.
+- [Hand a site over](live/handover.md): a Cloudflare account per site, shared with its owner.
 - [Getting help from Claude Code](live/claude-code.md): prompts that never need an access key.
 
 ## Reference
