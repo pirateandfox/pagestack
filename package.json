@@ -85,6 +85,12 @@
   "pagestack": {
     "releases": [
       {
+        "version": "0.1.0-beta.27",
+        "date": "2026-12-05",
+        "summary": "A tidier top bar: content on the left; the bell (with the inbox), a settings gear and your avatar on the right.",
+        "breaking": false
+      },
+      {
         "version": "0.1.0-beta.26",
         "date": "2026-12-05",
         "summary": "Anyone can set up a site on their own free GitHub and Cloudflare accounts: one Worker, a setup page, sign in with GitHub, forms with an inbox, and updates.",

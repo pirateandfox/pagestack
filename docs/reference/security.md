@@ -65,7 +65,7 @@ be public. Commit messages name people by GitHub login or by an id, never by nam
 - **To your email provider**: form submissions, if you set email up.
 - **To Cloudflare Turnstile**: the visitor's check, if you set it up.
 - **To the npm registry**: a request for the newest PageStack version number, at most every six
-  hours. It carries nothing about the site. Turn it off in **Settings → Updates**.
+  hours. It carries nothing about the site. Turn it off in **Editor settings → Updates**.
 - **To pagestack.dev**: only an email address someone types into the welcome card after setup, and
   only if they tick the box.
 

@@ -55,7 +55,7 @@ After a transfer:
 - In Cloudflare, the Worker's **Settings → Build** has to point at the repo in its new place, and
   Cloudflare's GitHub app needs access to it in the owner's account.
 - The site's GitHub app (the one **Connect GitHub** made) belongs to whoever made it. In the editor,
-  **Settings → GitHub → Disconnect**, then **Connect GitHub** again as the owner: it makes a new app
+  **Editor settings → GitHub → Disconnect**, then **Connect GitHub** again as the owner: it makes a new app
   in their account. Delete the old one from yours (GitHub → **Settings → Developer settings → GitHub
   Apps**).
 - If the repo's name or owner is written in `astro.config.mjs` (`github.repo`), change it. Without

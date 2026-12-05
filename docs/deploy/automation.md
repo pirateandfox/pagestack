@@ -75,7 +75,7 @@ jobs:
 
 ## The update workflow
 
-The editor's **Update** button (**Settings → Updates**) doesn't change anything itself. It starts a
+The editor's **Update** button (**Editor settings → Updates**) doesn't change anything itself. It starts a
 workflow in the site's repo, `.github/workflows/pagestack-update.yml`, with the version to install.
 The starter ships it. It installs that version of `@pirateandfox/pagestack`, builds and tests the
 site, and commits only if all of that passes; the commit then rebuilds the site like any other.

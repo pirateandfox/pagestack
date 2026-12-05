@@ -41,7 +41,7 @@ theirs: see [Security](../reference/security.md).
    checklist.
 3. **[Forms, email and spam](forms.md).** Form submissions are saved in the editor's **Inbox** from
    the start. Choose how you'd like them emailed, and turn on Turnstile against spam, in
-   **Settings**.
+   **Editor settings**.
 4. **[Previews and staging](previews.md)**, if you'd like a link to share before changes go live.
 5. **[Hand it over](handover.md)**, if you built it for someone else.
 

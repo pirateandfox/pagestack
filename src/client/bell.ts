@@ -70,6 +70,14 @@ function render(list: Item[]) {
     row.append(body, x);
     panel.append(row);
   }
+  // Admins always have the way to every message, including ones already cleared from here.
+  if (root!.dataset.admin === '1') {
+    const all = document.createElement('a');
+    all.className = 'ps-bell__all';
+    all.href = '/edit/inbox';
+    all.textContent = 'Open the inbox';
+    panel.append(all);
+  }
   button.setAttribute('aria-label', list.length ? `Notifications (${list.length})` : 'Notifications');
 }
 

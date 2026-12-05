@@ -355,8 +355,23 @@ body.ps-browse { margin: 0; height: 100vh; display: grid; grid-template-rows: au
 .ps-browse__actions .ps-btn { padding: 5px 12px; }
 .ps-browse__actions .ps-live:not(.ps-btn--primary) { background: transparent; color: #fff; border-color: #4b5563; }
 /* Sign out is a form (a POST), drawn as a link. */
-.ps-signout { display: inline; margin: 0; }
+.ps-signout { display: block; margin: 0; }
 .ps-signout button { all: unset; cursor: pointer; color: inherit; text-decoration: underline; }
+.ps-nav__browse { display: inline-flex; align-items: center; gap: 4px; }
+.ps-nav__icon { position: relative; background: none; border: 0; color: inherit; cursor: pointer; padding: 4px; line-height: 0; border-radius: 6px; }
+.ps-nav__icon:hover, .ps-nav__icon[aria-expanded=true] { color: #fff; background: rgba(255,255,255,.08); }
+.ps-nav__icon[aria-current=page] { color: #fff; box-shadow: inset 0 -2px 0 var(--ps-accent); }
+.ps-menu { position: relative; display: inline-flex; }
+.ps-menu__panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; min-width: 180px; display: flex; flex-direction: column; background: #fff; color: var(--ps-text); border: 1px solid var(--ps-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 6px; }
+.ps-menu__panel[hidden] { display: none; }
+.ps-nav .ps-menu__panel a { color: var(--ps-text); padding: 8px 10px; border-radius: 6px; }
+.ps-nav .ps-menu__panel a:hover { background: var(--ps-bg); color: var(--ps-text); }
+.ps-nav .ps-menu__panel a[aria-current=page] { box-shadow: none; font-weight: 600; }
+.ps-menu__note { padding: 8px 10px; color: var(--ps-muted); font-size: 12px; }
+.ps-nav .ps-menu__note strong { color: var(--ps-text); }
+.ps-menu__panel .ps-signout { padding: 4px 10px 8px; }
+.ps-avatar { width: 28px; height: 28px; border-radius: 50%; border: 0; cursor: pointer; background: var(--ps-accent); color: #fff; font-family: inherit; font-weight: 600; font-size: 13px; line-height: 28px; text-align: center; padding: 0; }
+.ps-avatar:hover, .ps-avatar[aria-expanded=true] { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
 .ps-signout button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
 .ps-browse__out button { color: #9ca3af; text-decoration: none; }
 .ps-browse__out button:hover { color: #fff; }
@@ -420,6 +435,8 @@ body.ps-browse { margin: 0; height: 100vh; display: grid; grid-template-rows: au
 .ps-bell__item span { color: var(--ps-muted); font-size: 12px; }
 .ps-bell__dismiss { background: none; border: 0; cursor: pointer; color: var(--ps-muted); font-size: 16px; line-height: 1; padding: 0 4px; }
 .ps-bell__empty { margin: 8px; color: var(--ps-muted); font-size: 13px; }
+.ps-nav .ps-bell__all { display: block; margin-top: 4px; padding: 8px; border-top: 1px solid var(--ps-border); color: var(--ps-accent); font-size: 13px; text-align: center; }
+.ps-nav .ps-bell__all:hover { background: var(--ps-bg); }
 
 /* ---- settings, inbox, upgrades ---- */
 .ps-panel { background: #fff; border: 1px solid var(--ps-border); border-radius: 10px; padding: 20px 24px; margin: 0 0 20px; }

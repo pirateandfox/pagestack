@@ -9,11 +9,11 @@ The starter's **Form** and **Newsletter** blocks post to `/api/pagestack/form`, 
 Worker. Every submission is saved to the editor's **Inbox** first, so nothing is lost even when no
 email is set up or sending fails. Then, if you've set it up, it's emailed to you.
 
-All of this is set up in the editor, under **Settings**. Only admins see Settings and the Inbox.
+All of this is set up in the editor, under the gear → **Editor settings**. Only admins see Editor settings and the Inbox.
 
 ## The Inbox
 
-**Inbox** in the editor's top bar lists every submission, newest first, 25 at a time (**Older
+The **Inbox** (the bell at the top right → **Open the inbox**) lists every submission, newest first, 25 at a time (**Older
 messages** for more). A new one shows in the bell at the top too.
 
 - A message counts as read once it has been on screen for a moment.
@@ -29,7 +29,7 @@ repo, and they're never sent anywhere you didn't choose.
 
 ## Email
 
-**Settings → Email for form submissions** has three choices.
+**Editor settings → Email for form submissions** has three choices.
 
 | Choice | |
 |---|---|
@@ -67,7 +67,7 @@ to the visitor, not to the sending address. Then **Save** and **Send a test emai
    **Verified**.
 3. **API Keys** → **Create API key**, **Sending access**, for that domain only. That key can send
    from that one domain and do nothing else.
-4. Paste it in **Settings** and **Save**. Resend shows a key once; don't save it anywhere else.
+4. Paste it in **Editor settings** and **Save**. Resend shows a key once; don't save it anywhere else.
 
 A saved key is never shown again, in the editor or anywhere else. Paste a new one to replace it.
 
@@ -87,7 +87,7 @@ free, usually invisible check that a person is there. It stops the rest.
 1. Cloudflare dashboard → **Turnstile** → **Add widget**. Add the site's domain, and the
    `workers.dev` address if you'll test there. **Widget mode**: **Managed**.
 2. Cloudflare shows a **Site key** and a **Secret key**.
-3. The **secret key** goes in the editor: **Settings → Spam protection**, then **Save**.
+3. The **secret key** goes in the editor: **Editor settings → Spam protection**, then **Save**.
 4. The **site key** is public and goes in the site: in the starter, **Site settings → Site details →
    Turnstile site key** (or `turnstileSiteKey` in `src/data/site.json`). Publish, so the site
    rebuilds with it.

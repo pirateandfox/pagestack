@@ -13,7 +13,7 @@ sidebar:
 - **Sign in with a passkey**, from an invite link. You don't need GitHub for this.
 
 If you sign in with GitHub, you can add a passkey too, to skip GitHub next time on this device:
-**Settings → GitHub → Add a passkey on this device**.
+**Editor settings → GitHub → Add a passkey on this device**.
 
 ## Passkeys
 
@@ -63,7 +63,7 @@ sign in with GitHub, and links to the repository's collaborators, where those pe
 The list is kept in the editor's own storage, not in the site's files, so names and emails never
 end up in the repository.
 
-A passkey works on one address. If the editor moves to a new address (**Settings → Editing
+A passkey works on one address. If the editor moves to a new address (**Editor settings → Editing
 address**), people who sign in with a passkey need a new invite.
 
 ## Sites that use another sign-in

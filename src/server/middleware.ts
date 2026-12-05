@@ -101,7 +101,9 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
   // A copy of the site with no store (a branch Preview on Cloudflare) has no editor.
   if (!siteStore()) {
-    const msg = 'This copy of the site has no editor. Editing happens on the site\'s main address.';
+    const msg = pathname.startsWith('/api/pagestack/form')
+      ? 'This is a preview copy of the site, so forms aren\'t sent from here. They work on the site\'s main address.'
+      : 'This copy of the site has no editor. Editing happens on the site\'s main address.';
     return done(isApi ? json({ error: msg }, 404) : page(404, setupPage(msg, 'No editor here', '')));
   }
   await loadSecrets();

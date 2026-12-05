@@ -1,6 +1,6 @@
 ---
 title: Inbox, settings and updates
-description: Form messages in the Inbox, the editor's Settings, the bell, and installing a new version of PageStack. For admins.
+description: Form messages in the Inbox, Editor settings, the bell, and installing a new version of PageStack. For admins.
 sidebar:
   order: 6
 ---
@@ -9,7 +9,7 @@ These screens are for admins. (Anyone who signs in with GitHub is an admin.)
 
 ## The Inbox
 
-Everything sent through the site's forms is in **Inbox**, newest first, whether or not it was
+Everything sent through the site's forms is in the **Inbox** (the bell → **Open the inbox**), newest first, whether or not it was
 emailed. Each message shows the form's name, the page it came from, when, what was filled in, and
 what happened to its email.
 
@@ -19,9 +19,9 @@ what happened to its email.
 - **Delete** removes it for good.
 - **Older messages** loads the next 25.
 
-## Settings
+## Editor settings
 
-**Settings** (not to be confused with **Site settings**, which is the site's own menus and details)
+**Editor settings**, in the gear menu at the top right (not to be confused with **Site settings**, the site's own menus and details),
 is for the editor and the site's forms. Keys you save here are kept in the site's own storage and
 never shown again: to change one, paste a new one.
 
@@ -37,7 +37,8 @@ never shown again: to change one, paste a new one.
 
 The bell in the top bar collects what's new: new form messages, a new version of PageStack and what
 it changes, and a page about upgrades for the site's business. Close an item with **×**; that's
-remembered in this browser only.
+remembered in this browser only. **Open the inbox**, at the bottom, is always there for admins, so a
+message you've cleared from the bell is still a click away.
 
 ## Updates
 
@@ -45,12 +46,12 @@ A few times a day at most, the editor asks the npm registry for the newest versi
 That request carries nothing about the site or the people who edit it. Turn it off in **Settings →
 Updates**.
 
-When there's a newer version, the bell says so, and **Settings → Updates** shows what's new in each
+When there's a newer version, the bell says so, and **Editor settings → Updates** shows what's new in each
 version since the one the site runs.
 
 - **Update** starts a workflow in the site's repository on GitHub. It installs the new version,
   builds and tests the site, and commits only if all of that passes. The commit then rebuilds the
-  site like any other. **Settings → Updates** shows how the last update went, with a link to it on
+  site like any other. **Editor settings → Updates** shows how the last update went, with a link to it on
   GitHub.
 - **Some updates can't be installed with one click**: those that say they change how sites are
   built, and any update from one 0.x version to the next (0.1 to 0.2) or to a new major version

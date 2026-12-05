@@ -46,7 +46,7 @@ Its private key is kept in the editor's storage (the site's D1 database), never 
 browser. The editor uses it to get an installation token, which lasts an hour and works only on this
 one repo, and gets a new one when it runs out.
 
-**Settings → GitHub** links to the app on GitHub and has **Disconnect**, which makes the editor
+**Editor settings → GitHub** links to the app on GitHub and has **Disconnect**, which makes the editor
 forget the app. The editor then asks to be connected again. To remove the app from GitHub as well,
 delete it from **Settings → Developer settings → GitHub Apps** in the account that owns it.
 

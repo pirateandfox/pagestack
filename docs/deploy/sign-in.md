@@ -115,7 +115,7 @@ sessions within seconds. Removing one passkey ends the sessions signed in with i
 
 ## Details
 
-- **One address.** The editor runs on one address (**Settings → Editing address**). Other addresses
+- **One address.** The editor runs on one address (**Editor settings → Editing address**). Other addresses
   redirect there. Passkeys are bound to it.
 - **`EDITOR_ORIGIN`**: behind a proxy that rewrites the `Host` header, set it to the address people
   use, so passkeys are bound to the right one. Not needed on Cloudflare.

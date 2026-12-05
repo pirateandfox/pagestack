@@ -32,7 +32,7 @@ Paste this first, in any session that touches going live:
 
 > This site is built from the PageStack starter. Read `src/sections/Form.astro` and the README's
 > Forms section, then walk me through choosing how form submissions are emailed (the editor's
-> **Settings → Email**) and turning on Turnstile, one step at a time. Wait for me between steps.
+> **Editor settings → Email**) and turning on Turnstile, one step at a time. Wait for me between steps.
 > When I give you the Turnstile site key (it's public), put it in `turnstileSiteKey` in
 > `src/data/site.json`, build, and show me the diff before committing. If I choose Cloudflare
 > email, add the `send_email` binding to `wrangler.jsonc` and show me the diff.

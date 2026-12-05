@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-beta.27 — 2026-12-05
+
+- **A tidier top bar.** The content (Pages, collections, Media) on the left. On the right: **Browse site ↗**, the bell, a gear menu (**Site settings**, and for admins **Users** and **Editor settings**) and a round avatar with your initial (who you're signed in as, and **Sign out**). The Inbox moved into the bell: **Open the inbox** is always at the bottom of it for admins, so cleared messages are a click away. The editor's **Settings** screen is now called **Editor settings**, so it isn't confused with **Site settings**.
+- **A form sent from a preview copy of the site** (another branch's preview) now says forms work on the site's main address, instead of mentioning the editor.
+- Docs: the Deploy button's setup page step by step, as it really goes (connect GitHub, then **Back**, tick **private**, name the site), and `session: false` in `astro.config.mjs`: without it the Cloudflare adapter adds a `SESSION` KV binding and Cloudflare's preview builds fail.
+
+Nothing to change in a site that's already on beta.26 and has `session: false`.
+
 ## 0.1.0-beta.26 — 2026-12-05
 
 **Breaking: anyone can set up a site on their own free GitHub and Cloudflare accounts.** Existing sites need the migration below.

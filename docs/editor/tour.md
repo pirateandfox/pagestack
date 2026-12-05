@@ -18,22 +18,23 @@ password. To get your first passkey, you need an invite link from someone who ru
 
 ## The screens
 
-The bar at the top of every screen links to them:
+The bar at the top of every screen has the content on the left:
 
 | Screen | |
 |---|---|
 | **Pages** | Every page on the site. Search, see which are drafts, add a page, duplicate one, delete one. |
 | **Collections** (such as Posts or Events) | One screen each, listing the items. See [Posts, globals and media](collections-and-globals.md). |
-| **Site settings** | The site-wide things: menus, the footer, contact details. With only one, the link has its name instead, such as **Site details**. |
 | **Media** | Every image. Upload, search, see where one is used, delete. |
-| **Users** | Admins only. Who can sign in with a passkey, and invites. |
-| **Inbox** | Admins only. Messages sent through the site's forms. See [Inbox, settings and updates](inbox-and-settings.md). |
-| **Settings** | Admins only. Form email, spam protection, the editing address, GitHub and updates. |
-| **Browse site** | The site as visitors see it. Click around, then **Edit this page**. |
-| **Publish changes** | On sites with a staging step, when saved changes aren't live yet. See [Saving and publishing](saving-and-publishing.md). |
 
-The bell at the end shows what's new: form messages, a new version of PageStack. Your name and
-**Sign out** come after it.
+And on the right, from left to right:
+
+| | |
+|---|---|
+| **Publish changes** | On sites with a staging step, when saved changes aren't live yet. See [Saving and publishing](saving-and-publishing.md). |
+| **Browse site ↗** | The site as visitors see it. Click around, then **Edit this page**. |
+| **The bell** | What's new: form messages, a new version of PageStack. For admins, **Open the inbox** at the bottom lists every message sent through the site's forms. See [Inbox, settings and updates](inbox-and-settings.md). |
+| **The gear** | **Site settings**: the site-wide things, such as menus, the footer and contact details (with only one, it has its own name, such as **Site details**). For admins, also **Users** (who can sign in with a passkey, and invites) and **Editor settings** (form email, spam protection, the editing address, GitHub and updates). |
+| **Your initial** | Who you're signed in as, and **Sign out**. |
 
 ## Editing a page
 

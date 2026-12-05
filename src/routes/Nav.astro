@@ -5,26 +5,48 @@ const { current } = Astro.props as { current: string };
 const user = editorOf(Astro.locals);
 const admin = (user?.role ?? 'admin') === 'admin';
 const firstGlobal = Object.keys(globals)[0];
+// Left: the content. Right: browse the site, the bell (with the inbox), the gear menu (site
+// settings, people, the editor's settings) and the person's own menu.
 const links = [
   ...(opts.pages === false ? [] : [{ id: 'pages', label: 'Pages', href: '/edit' }]),
   ...Object.entries(collections).map(([id, c]) => ({ id: `collection-${id}`, label: c.label, href: `/edit/collection/${id}` })),
   { id: 'media', label: 'Media', href: '/edit/media' },
+];
+const settingsLinks = [
   ...(firstGlobal ? [{ id: 'site-settings', label: Object.keys(globals).length > 1 ? 'Site settings' : globals[firstGlobal].label, href: `/edit/global/${firstGlobal}` }] : []),
   ...(opts.auth === 'passkey' && user?.role === 'admin' ? [{ id: 'users', label: 'Users', href: '/edit/users' }] : []),
-  ...(admin ? [{ id: 'inbox', label: 'Inbox', href: '/edit/inbox' }, { id: 'settings', label: 'Settings', href: '/edit/settings' }] : []),
+  ...(admin ? [{ id: 'settings', label: 'Editor settings', href: '/edit/settings' }] : []),
 ];
+const inSettings = settingsLinks.some((l) => l.id === current);
+const initial = (user?.name ?? '').trim().charAt(0).toUpperCase() || '?';
 ---
 <nav class="ps-nav" aria-label="Editor">
   <a class="ps-nav__site" href="/edit">{opts.siteName}</a>
   {links.map((l) => <a href={l.href} aria-current={l.id === current ? 'page' : undefined}>{l.label}</a>)}
   <span class="ps-nav__user">
-    <a href="/edit/site" aria-current={current === 'site' ? 'page' : undefined}>Browse site</a>
+    {opts.github?.live && <button type="button" id="ps-live" class="ps-btn ps-btn--primary ps-live" hidden>Publish changes</button>}
+    <a href="/edit/site" class="ps-nav__browse" aria-current={current === 'site' ? 'page' : undefined}>Browse site <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M8 7h9v9"/></svg></a>
     <span class="ps-bell" id="ps-bell" data-admin={admin ? '1' : undefined}>
-      <button type="button" class="ps-bell__button" aria-label="Notifications" aria-expanded="false" aria-controls="ps-bell-panel"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><span class="ps-bell__count" hidden></span></button>
+      <button type="button" class="ps-bell__button ps-nav__icon" aria-label="Notifications" aria-expanded="false" aria-controls="ps-bell-panel" aria-current={current === 'inbox' ? 'page' : undefined}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><span class="ps-bell__count" hidden></span></button>
       <div class="ps-bell__panel" id="ps-bell-panel" hidden></div>
     </span>
-    {opts.github?.live && <button type="button" id="ps-live" class="ps-btn ps-btn--primary ps-live" hidden>Publish changes</button>}
-    {user && opts.auth === 'passkey' && <span>Signed in as <strong>{user.name}</strong> · <form method="post" action="/api/editor/auth/logout" class="ps-signout"><button type="submit">Sign out</button></form></span>}
+    {settingsLinks.length > 0 && (
+      <span class="ps-menu" data-menu>
+        <button type="button" class="ps-nav__icon" aria-label="Settings" aria-haspopup="true" aria-expanded="false" aria-current={inSettings ? 'page' : undefined}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg></button>
+        <span class="ps-menu__panel" hidden>
+          {settingsLinks.map((l) => <a href={l.href} aria-current={l.id === current ? 'page' : undefined}>{l.label}</a>)}
+        </span>
+      </span>
+    )}
+    {user && opts.auth === 'passkey' && (
+      <span class="ps-menu" data-menu>
+        <button type="button" class="ps-avatar" aria-label={`Signed in as ${user.name}`} aria-haspopup="true" aria-expanded="false">{initial}</button>
+        <span class="ps-menu__panel" hidden>
+          <span class="ps-menu__note">Signed in as <strong>{user.name}</strong></span>
+          <form method="post" action="/api/editor/auth/logout" class="ps-signout"><button type="submit">Sign out</button></form>
+        </span>
+      </span>
+    )}
   </span>
 </nav>
-<script>import '../client/live.ts'; import '../client/bell.ts'; import '../client/limits.ts';</script>
+<script>import '../client/live.ts'; import '../client/bell.ts'; import '../client/menus.ts'; import '../client/limits.ts';</script>

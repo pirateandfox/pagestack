@@ -93,7 +93,7 @@ to the domain. The `workers.dev` address is never shown in search results: PageS
 ## 6. Move the editor to the domain
 
 The editor works on one address: the one you set it up on, until you change it. In the editor,
-**Settings → Editing address**, enter the domain the site opens on (such as `www.example.com`) and
+**Editor settings → Editing address**, enter the domain the site opens on (such as `www.example.com`) and
 select **Move the editor**. From then on, `/edit` on any other address sends you there.
 
 Passkeys belong to an address. People who sign in with GitHub just sign in again on the new

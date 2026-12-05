@@ -42,7 +42,7 @@ with mode `0600`). Never the site's content: that's in the repo.
 | `HOST`, `PORT` | Where the server listens, as `@astrojs/node` reads them. Usually `HOST=0.0.0.0` and whatever port the host gives you. |
 
 The form settings (`RESEND_API_KEY`, `FORM_TO`, `FORM_FROM`, `TURNSTILE_SECRET`, webhooks) work here
-too, or set them in **Settings**. See [Environment variables](../reference/environment.md).
+too, or set them in **Editor settings**. See [Environment variables](../reference/environment.md).
 
 If your host runs behind a proxy, set
 [`clientIpHeader`](../reference/options.md#clientipheader) to the header that carries the visitor's

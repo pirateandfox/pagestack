@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-Secrets go in the environment (or in the editor's **Settings**), never in the repo. On Cloudflare
+Secrets go in the environment (or in the **Editor settings**), never in the repo. On Cloudflare
 nothing here is required: setup makes what it needs and keeps it in the site's database.
 
 ## At build time
@@ -36,10 +36,10 @@ wrangler secret put`). On Node, in the server's environment.
 | `EDITOR_GITHUB_API` | | The GitHub API address, for GitHub Enterprise (with a token). Default: `https://api.github.com`. |
 | `EDITOR_ORIGIN` | behind a proxy | The public address, such as `https://www.example.com`, when a proxy in front rewrites the `Host` header. Passkeys are bound to it, invite links are made with it, and cross-site requests are checked against it. |
 | `EDITOR_PROXY_SECRET` | | With `auth: 'none-behind-proxy'`: requests must carry the same value in an `x-editor-proxy-secret` header. See [A login proxy](../deploy/sign-in.md#a-login-proxy). |
-| `RESEND_API_KEY` | | With `FORM_TO` and `FORM_FROM`: email form submissions through Resend when nothing is chosen in **Settings → Email**. |
+| `RESEND_API_KEY` | | With `FORM_TO` and `FORM_FROM`: email form submissions through Resend when nothing is chosen in **Editor settings → Email**. |
 | `FORM_TO` | | Where form submissions are emailed. Several addresses, separated by commas. |
 | `FORM_FROM` | | The sender, on a domain Resend has verified: `Website <forms@example.com>`. |
-| `TURNSTILE_SECRET` | | The Turnstile secret key, when none is saved in **Settings → Spam protection**. |
+| `TURNSTILE_SECRET` | | The Turnstile secret key, when none is saved in **Editor settings → Spam protection**. |
 | `FORM_WEBHOOK_URL` | | Every form submission is also posted there as JSON. See [Webhooks](../live/forms.md#webhooks). |
 | `NEWSLETTER_WEBHOOK_URL` | | Newsletter sign-ups are posted there instead of `FORM_WEBHOOK_URL`. |
 
@@ -53,6 +53,6 @@ wrangler secret put`). On Node, in the server's environment.
 - **With a token instead of the app** (on either), set `GITHUB_TOKEN` and `EDITOR_SECRET`, and make
   the first invite with `pagestack-invite`.
 
-A value saved in **Settings** wins over the environment: a Turnstile secret saved there, or any email
+A value saved in **Editor settings** wins over the environment: a Turnstile secret saved there, or any email
 choice, **Inbox only** included. The email variables are used only until email is first saved in
 Settings.

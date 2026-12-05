@@ -102,7 +102,7 @@ committed since it was built. Signed-in editors only.
 
 ## Which address
 
-The editor runs on one address, its editing address (**Settings → Editing address**). On any other
+The editor runs on one address, its editing address (**Editor settings → Editing address**). On any other
 address, `/edit` pages redirect there and the API answers HTTP 421. The GitHub sign-in return and the
 setup actions work on any address. On a copy of the site with no database (a preview of another
 branch), everything here answers 404 "No editor here".

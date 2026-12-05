@@ -11,11 +11,11 @@ const github = opts.storage === 'github';
 ---
 <!doctype html>
 <html lang="en">
-  <head><Head title={`${opts.siteName} — settings`} /></head>
+  <head><Head title={`${opts.siteName} — editor settings`} /></head>
   <body class="ps-index">
     <Nav current="settings" />
     <main class="ps-index__main" id="ps-settings" data-github={github ? '1' : undefined}>
-      <header class="ps-index__head"><div><h1>Settings</h1><p class="ps-muted">For the editor and the site's forms. Keys you save here are kept in this site's own storage and never shown again.</p></div></header>
+      <header class="ps-index__head"><div><h1>Editor settings</h1><p class="ps-muted">For the editor and the site's forms. Keys you save here are kept in this site's own storage and never shown again.</p></div></header>
 
       <section class="ps-panel" id="email">
         <h2>Email for form submissions</h2>
