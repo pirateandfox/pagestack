@@ -1,0 +1,69 @@
+# Updates PageStack, the site's editor, to a new version. The editor's Update button
+# (Editor settings, Updates) starts it; you can also run it from GitHub, Actions, Update PageStack.
+#
+# It installs the version, builds the site and runs the tests. Only if all of that passes does it
+# commit the change to main (which rebuilds the live site) and bring staging up to date. If anything
+# fails, nothing in the repo changes, and the run's log says why.
+name: Update PageStack
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The PageStack version to install, such as 0.1.0-beta.27"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pagestack-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::Not a version: $VERSION"; exit 1
+          fi
+          npm view "@pirateandfox/pagestack@$VERSION" version
+      - name: Install it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          npm ci
+          npm install "@pirateandfox/pagestack@$VERSION" --save-exact
+      - name: Build the site
+        run: npm run build
+      - name: Run the tests
+        run: npm test
+      - name: Commit to main, then bring staging up to date
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then echo "Already on $VERSION."; exit 0; fi
+          git commit -m "Update PageStack to $VERSION"
+          git push origin main
+          if git ls-remote --exit-code --heads origin staging > /dev/null; then
+            git fetch origin staging
+            git checkout -B staging origin/staging
+            if git merge --no-edit main; then git push origin staging
+            else echo "::warning::Staging has changes that conflict with the update. Publish them from the editor, or merge main into staging by hand."; fi
+          fi

@@ -3,6 +3,7 @@
 ## 0.1.0-beta.27 — 2026-12-05
 
 - **A tidier top bar.** The content (Pages, collections, Media) on the left. On the right: **Browse site ↗**, the bell, a gear menu (**Site settings**, and for admins **Users** and **Editor settings**) and a round avatar with your initial (who you're signed in as, and **Sign out**). The Inbox moved into the bell: **Open the inbox** is always at the bottom of it for admins, so cleared messages are a click away. The editor's **Settings** screen is now called **Editor settings**, so it isn't confused with **Site settings**.
+- **The Update button adds its own workflow.** Cloudflare's Deploy button copies the starter without its `.github/` folder, so new sites had no update workflow. When **Update** finds none, the editor commits `.github/workflows/pagestack-update.yml` to the live branch and asks you to press **Update** again a minute later. (The starter's nightly rebuild workflow is also left out by Cloudflare's copy; add it by hand if you schedule posts.)
 - **A form sent from a preview copy of the site** (another branch's preview) now says forms work on the site's main address, instead of mentioning the editor.
 - Docs: the Deploy button's setup page step by step, as it really goes (connect GitHub, then **Back**, tick **private**, name the site), and `session: false` in `astro.config.mjs`: without it the Cloudflare adapter adds a `SESSION` KV binding and Cloudflare's preview builds fail.
 

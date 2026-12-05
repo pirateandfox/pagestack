@@ -80,7 +80,13 @@ workflow in the site's repo, `.github/workflows/pagestack-update.yml`, with the 
 The starter ships it. It installs that version of `@pirateandfox/pagestack`, builds and tests the
 site, and commits only if all of that passes; the commit then rebuilds the site like any other.
 
-A site without the workflow is told so, with the command to run by hand:
+Sites made with Cloudflare's Deploy button start without it, because Cloudflare's copy of the
+starter leaves out the `.github/` folder. The first time you press **Update**, the editor adds the
+workflow to the live branch through the site's GitHub app and asks you to press **Update** again a
+minute later, once GitHub has picked it up.
+
+When the workflow can't be added (a site without the GitHub app), the editor shows the command to
+run by hand:
 
 ```bash
 npm install @pirateandfox/pagestack@<version> --save-exact

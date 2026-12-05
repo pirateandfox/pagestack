@@ -13,6 +13,7 @@ import { getSettings, githubToken, siteRepo, siteStore } from '../../server/stat
 import { getJson } from '../../core/sitestore';
 import { updateInfo, type ReleaseNote } from '../../core/updates';
 import { apiHeaders } from '../../core/githubapp';
+import workflowYaml from '../../templates/pagestack-update.yml?raw';
 export const prerender = false;
 
 const WORKFLOW = 'pagestack-update.yml';
@@ -71,7 +72,30 @@ export const POST: APIRoute = async ({ request, locals }) => {
     method: 'POST', headers: { ...apiHeaders(await githubToken()), 'content-type': 'application/json' },
     body: JSON.stringify({ ref, inputs: { version: info.latest } }),
   });
-  if (res.status === 404) return bad(`This site has no update workflow (.github/workflows/${WORKFLOW}). Update by hand: npm install @pirateandfox/pagestack@${info.latest} --save-exact, then commit.`, 409);
+  if (res.status === 404) {
+    // Sites made with Cloudflare's Deploy button start without .github/ (Cloudflare's copy leaves it
+    // out). Add the workflow to the live branch; GitHub takes a moment to see a new workflow.
+    const added = await addWorkflow(repo, ref);
+    if (added) return bad('The site didn\'t have the update workflow yet, so it has just been added. Wait a minute, then press Update again.', 409);
+    return bad(`This site has no update workflow (.github/workflows/${WORKFLOW}). Update by hand: npm install @pirateandfox/pagestack@${info.latest} --save-exact, then commit.`, 409);
+  }
   if (!res.ok) return bad(`GitHub did not start the update (${res.status}).`, 502);
   return json({ ok: true, url: `https://github.com/${repo}/actions/workflows/${WORKFLOW}` });
 };
+
+/** Commits the update workflow to `branch` when it isn't there. True when it was added. */
+async function addWorkflow(repo: string, branch: string): Promise<boolean> {
+  const path = `.github/workflows/${WORKFLOW}`;
+  const headers = { ...apiHeaders(await githubToken()), 'content-type': 'application/json' };
+  const url = `https://api.github.com/repos/${repo}/contents/${path}`;
+  const there = await fetch(`${url}?ref=${encodeURIComponent(branch)}`, { headers });
+  if (there.ok) return false;
+  const bytes = new TextEncoder().encode(workflowYaml);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const put = await fetch(url, {
+    method: 'PUT', headers,
+    body: JSON.stringify({ message: 'Add the PageStack update workflow (used by the editor\'s Update button)', content: btoa(bin), branch }),
+  });
+  return put.ok;
+}
