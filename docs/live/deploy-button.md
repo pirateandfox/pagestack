@@ -25,21 +25,36 @@ the link in Cloudflare's welcome email first, or the deploy stops with an error 
 ## 1. Click Deploy to Cloudflare
 
 Open the [starter on GitHub](https://github.com/pirateandfox/pagestack-starter) and click **Deploy to
-Cloudflare**. Cloudflare asks you to sign in, then to connect your GitHub account, and shows what it
-will make:
+Cloudflare**. Sign in to Cloudflare, or make a free account. Verify its email address first: nothing
+deploys until it's verified.
 
-- **A copy of the starter in your GitHub account.** Choose its name. It's private unless you untick
-  that; you can make it public later on GitHub (the repo → **Settings → General → Danger Zone**).
-- **A Worker**: the site. Its name becomes the site's first address,
-  `<name>.<account>.workers.dev`.
-- **A D1 database**: the editor's own storage (settings, sign-ins, form submissions). Never the
-  site's content: that stays in the repo.
-- **A KV namespace**, which the Cloudflare adapter asks for.
+Cloudflare shows one setup page. Go down it in order:
 
-Leave the build settings as they are and click **Create and deploy**. Cloudflare copies the repo,
-builds it and deploys it. The first build takes two or three minutes.
+1. **Git account.** If GitHub is already connected to this Cloudflare account, choose your GitHub
+   account and go on. If not:
+   - Click **New GitHub connection**. GitHub asks you to install Cloudflare's app. Choose **All
+     repositories** (your site's repository doesn't exist yet, so there's nothing to pick) and click
+     **Install**.
+   - You land on a Cloudflare screen asking you to choose a repository, with no way to make a new
+     private one. **Don't pick a repository there.** Click **Back** to return to the setup page,
+     choose your GitHub account under **Git account**, and carry on with the next step.
+2. **Create private Git repository.** Tick it. It starts unticked, and a public repository shows
+   your site's files to anyone. (You can change it later on GitHub: the repo → **Settings →
+   General → Danger Zone**.)
+3. **Project name.** Replace `my-website` with your site's name, in lowercase with dashes. It names
+   the new repository, the Worker (the site) and the site's first address,
+   `<name>.<account>.workers.dev`.
+4. **D1 database.** Leave it on **Create new** and give it the same name. It's the editor's own
+   storage (settings, sign-ins, form submissions), never the site's content, which stays in the
+   repository. Leave the location on automatic and read replication off.
+5. **Build settings.** Leave the commands as they are. Keep **Enable Preview builds** on: it gives
+   you a preview address for changes before they go live. Leave **Protect with Cloudflare Access**
+   off, or the public site needs a login.
+6. Click **Deploy**.
 
-When it finishes, open `https://<name>.<account>.workers.dev`. That's your site.
+Cloudflare copies the starter into the new repository, builds it and deploys it. The first build
+takes two or three minutes. When it finishes, open `https://<name>.<account>.workers.dev`. That's
+your site.
 
 ## 2. Connect the editor to GitHub
 
