@@ -24,19 +24,26 @@ export const GET: APIRoute = async ({ locals }) => guard(locals) ?? json({ ...vi
  * GitHub each time (GitHub is where they're added and removed). Null when GitHub sign-in is off;
  * `error` when GitHub couldn't be asked.
  */
-async function githubPeople(locals: unknown): Promise<{ people: { login: string; url: string; admin: boolean; you: boolean }[]; error?: string } | null> {
+async function githubPeople(locals: unknown): Promise<{ people: { login: string; url: string; admin: boolean; you: boolean }[]; org?: string; error?: string } | null> {
   if (!(await githubSignIn().catch(() => false))) return null;
   const repo = siteRepo();
   if (!repo) return null;
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/collaborators?affiliation=all&per_page=100`, { headers: apiHeaders(await githubToken()) });
     if (!res.ok) return { people: [], error: `GitHub answered ${res.status}.` };
-    const me = editorOf(locals)?.id;
+    const me = editorOf(locals);
     const list = await res.json() as { id: number; login: string; html_url: string; permissions?: { push?: boolean; admin?: boolean } }[];
-    return {
-      people: list.filter((c) => c.permissions?.push || c.permissions?.admin)
-        .map((c) => ({ login: c.login, url: c.html_url, admin: !!c.permissions?.admin, you: me === `gh:${c.id}` })),
-    };
+    const people = list.filter((c) => c.permissions?.push || c.permissions?.admin)
+      .map((c) => ({ login: c.login, url: c.html_url, admin: !!c.permissions?.admin, you: me?.id === `gh:${c.id}` }));
+    // On an organisation's repository GitHub leaves out people who have access through the
+    // organisation (owners, teams) unless the App may read its members. Whoever is looking was
+    // checked against the repository when they signed in, so they're always on the list.
+    if (me?.id.startsWith('gh:') && !people.some((p) => p.you)) {
+      people.unshift({ login: me.name, url: `https://github.com/${encodeURIComponent(me.name)}`, admin: false, you: true });
+    }
+    // A personal repository always lists its owner; when the owner isn't listed, it's an organisation.
+    const owner = repo.split('/')[0];
+    return { people, ...(list.some((c) => c.login.toLowerCase() === owner.toLowerCase()) ? {} : { org: owner }) };
   } catch { return { people: [], error: 'GitHub could not be reached.' }; }
 }
 

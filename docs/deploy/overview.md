@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: How a PageStack site is deployed: one build, one Cloudflare Worker that serves the static site and runs the editor, and the project's two rules.
+description: "How a PageStack site is deployed: one build, one Cloudflare Worker that serves the static site and runs the editor, and the project's two rules."
 sidebar:
   order: 1
 ---

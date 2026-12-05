@@ -177,3 +177,15 @@ function walk(dir: string): string[] {
     return e.isDirectory() ? walk(rel) : /\.(ts|mjs|astro)$/.test(e.name) ? [rel] : [];
   });
 }
+
+describe('docs front matter', () => {
+  it('parses as YAML on every page (pagestack.dev builds the docs with Starlight, which refuses bad front matter)', async () => {
+    const { parse } = await import('yaml');
+    const bad = pages().filter((p) => {
+      const m = docs(p).match(/^---\n([\s\S]*?)\n---\n/);
+      if (!m) return false;
+      try { parse(m[1]); return false; } catch { return true; }
+    });
+    expect(bad).toEqual([]);
+  });
+});

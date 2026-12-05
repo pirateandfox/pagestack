@@ -32,6 +32,7 @@ const repo = siteRepo();
           <h2>Sign in with GitHub</h2>
           <p class="ps-muted">Everyone with write access to <strong>{repo}</strong> on GitHub, as an admin. To add or remove someone, change who can write to the repository on GitHub: <a href={`https://github.com/${repo}/settings/access`} target="_blank" rel="noopener">Collaborators</a>.</p>
           <ul class="ps-pagelist"><li><span class="ps-muted">Asking GitHub…</span></li></ul>
+          <p class="ps-muted ps-github-org" hidden></p>
         </section>
       )}
       {passkey ? (

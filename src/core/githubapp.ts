@@ -110,7 +110,8 @@ export function manifest(origin: string, repo: string, name = appName(repo)) {
     // Public so other people with write access can sign in with it. Installing it on another repo
     // gives nobody access to this site: the editor only uses its installation on this repo.
     public: true,
-    default_permissions: { contents: 'write', pull_requests: 'write', actions: 'write', workflows: 'write', metadata: 'read', emails: 'read' },
+    // members: read lets the Users screen list people who reach the repo through an organisation; ignored on personal accounts.
+    default_permissions: { contents: 'write', pull_requests: 'write', actions: 'write', workflows: 'write', metadata: 'read', emails: 'read', members: 'read' },
     default_events: [],
   };
 }

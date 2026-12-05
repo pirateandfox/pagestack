@@ -17,7 +17,7 @@ async function load() { const r = await fetch('/api/editor/users'); const d = aw
 
 interface GithubPerson { login: string; url: string; admin: boolean; you: boolean }
 /** People who sign in with GitHub. Managed on GitHub, so only listed here. */
-function drawGithub(gh: { people: GithubPerson[]; error?: string } | null) {
+function drawGithub(gh: { people: GithubPerson[]; org?: string; error?: string } | null) {
   const box = document.querySelector<HTMLElement>('#ps-github-people ul');
   if (!box) return;
   if (!gh) { box.closest('section')!.hidden = true; return; }
@@ -32,6 +32,8 @@ function drawGithub(gh: { people: GithubPerson[]; error?: string } | null) {
     return li;
   }));
   if (!gh.people.length) box.replaceChildren(Object.assign(document.createElement('li'), { textContent: 'Nobody yet.' }));
+  const note = document.querySelector<HTMLElement>('#ps-github-people .ps-github-org');
+  if (note && gh.org) { note.textContent = `Members of ${gh.org} who can write to the repository can sign in too, even when GitHub doesn't list them here.`; note.hidden = false; }
 }
 // The invite form says when it made a new link.
 document.addEventListener('ps:invited', () => { load(); });

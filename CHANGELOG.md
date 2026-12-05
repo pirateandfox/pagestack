@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-beta.31 — 2026-12-05
+
+- **Users lists you under "Sign in with GitHub" on an organisation's repo.** GitHub leaves out people who reach a repository through an organisation (owners, teams) unless the App may read the organisation's members, so the list could come back empty. Whoever is looking is always listed now, and on an organisation's repo the screen says its members with write access can sign in too. New sites' Apps also ask to read the organisation's members, so the full list shows.
+- Fixed the docs page "Deploy → Overview", whose front matter wasn't valid YAML and stopped pagestack.dev's docs from building. A test now checks every docs page.
+
 ## 0.1.0-beta.30 — 2026-12-05
 
 - **Setup makes the App in the right place for an organisation's repo.** The editor asks GitHub whether the repo's owner is an organisation, and makes the site's App there if so. From Cloudflare that question often went unanswered (GitHub limits unsigned requests per address, and Workers share addresses), and setup then quietly made the App in your personal account, where it can't be installed on the organisation's repo. Now the setup page asks GitHub from your browser when the editor couldn't, and stops with a message if neither gets an answer.
