@@ -8,8 +8,8 @@ import { GitHubStorage } from '../core/storage-github';
 import { serializeRegistry, validateDoc } from '../core/schema';
 import { codeValues, sanitizeDoc, sanitizeNode } from '../core/sanitize';
 import type { CleanOptions } from '../core/sanitize';
-import { nameOf, parseUsers, serializeUsers } from '../core/users';
-import { dataKey, openUsers, sealUsers, type DataKey } from '../core/seal';
+import { emptyUsers, nameOf, parseUsers } from '../core/users';
+import { requireStore, signingKey, githubToken, siteRepo } from './state';
 import { parseMarkdown } from '../core/frontmatter';
 import { listRow, sortRows, type ListRow } from '../core/listing';
 import type { EditorUser, Role, UsersFile } from '../core/users';
@@ -20,7 +20,7 @@ import { isSampleItem, isSamplePage, type SampleContent, type SampleGlobal, type
 export { options, site };
 
 export interface EditorOptions {
-  root: string; renderer: string | null; previews?: Record<string, string>; previewScripts?: "site" | "all"; pages?: boolean; sections: string; pagesDir: string; imagesDir: string; uploadsDir: string; publicDir: string; usersFile: string;
+  root: string; renderer: string | null; previews?: Record<string, string>; previewScripts?: "site" | "all"; pages?: boolean; sections: string; pagesDir: string; imagesDir: string; uploadsDir: string; publicDir: string;
   auth: 'none' | 'passkey' | 'none-behind-proxy'; storage: 'local' | 'github'; github: { repo: string; branch?: string; pullRequest?: boolean; live?: string; stagingUrl?: string } | null;
   siteName: string; secretEnv: string; command: string; interactiveSelector: string;
   reservedSlugs: string[]; redirectsFile: string; patternsFile: string;
@@ -30,21 +30,26 @@ export interface EditorOptions {
   liveRoutes?: string[];
   /** Header carrying the client's IP behind a proxy, e.g. cf-connecting-ip. */
   clientIpHeader?: string;
+  /** owner/name from the build's git remote, when `github.repo` isn't given. */
+  detectedRepo?: string | null;
 }
 export const opts = options as EditorOptions;
 
+/** The signing key (server/state.ts loads it before any route runs). */
 export function secret(): string {
-  const s = process.env[opts.secretEnv] ?? '';
-  if (opts.auth === 'passkey' && s.length < 16) throw new Error(`${opts.secretEnv} must be set (>= 16 chars) when auth is "passkey"`);
-  return s || 'dev-only-insecure-secret-change-me';
+  const s = signingKey();
+  if (s) return s;
+  if (opts.auth === 'passkey' && opts.command === 'build') throw new Error('The editor has no signing key: its site store is missing.');
+  return 'dev-only-insecure-secret-change-me';
 }
 
 let storageInstance: Storage | undefined;
 export function storage(): Storage {
   if (storageInstance) return storageInstance;
   if (opts.storage === 'github') {
-    const token = process.env.GITHUB_TOKEN ?? process.env.EDITOR_GITHUB_TOKEN ?? '';
-    storageInstance = new GitHubStorage({ repo: opts.github!.repo, branch: opts.github!.branch, pullRequest: opts.github!.pullRequest, live: opts.github!.live, token, apiBase: process.env.EDITOR_GITHUB_API });
+    const repo = siteRepo();
+    if (!repo) throw new Error('The editor does not know which GitHub repository this site is in. Set github.repo in the PageStack options.');
+    storageInstance = new GitHubStorage({ repo, branch: opts.github?.branch, pullRequest: opts.github?.pullRequest, live: opts.github?.live, token: githubToken, apiBase: process.env.EDITOR_GITHUB_API });
   } else {
     storageInstance = new LocalStorage(opts.root);
   }
@@ -157,36 +162,27 @@ export const clean = (page: PageDoc, locals?: unknown, keep?: PageDoc | null) =>
 export const cleanNode = (node: Node, locals: unknown, keep?: Node) => sanitizeNode(node, registry, cleanOptions(locals, keep ? { title: '', sections: [keep] } : null));
 
 // ---- people ----
-/** Encrypts names and emails in the users file when set. See core/seal.ts. */
-export const DATA_KEY_ENV = 'EDITOR_DATA_KEY';
-let keyCache: { secret: string; key: Promise<DataKey> } | null = null;
-function usersKey(): Promise<DataKey> | null {
-  const s = process.env[DATA_KEY_ENV] ?? '';
-  if (!s) return null;
-  if (keyCache?.secret !== s) keyCache = { secret: s, key: dataKey(s) };
-  return keyCache.key;
-}
-/** Names and emails are encrypted in the users file, so commit messages name people by id. */
-export const sealing = () => !!process.env[DATA_KEY_ENV];
+// The people who sign in with a passkey, their passkeys' public keys and pending invites. Kept in
+// the site store, not the repo, so names and emails are never in the repo's history.
+// (People who sign in with GitHub are checked against the repo instead: server/state.ts.)
+const PEOPLE = 'people';
+const readPeople = async () => { const got = await requireStore().get(PEOPLE); return { file: parseUsers(got?.value ?? null), version: got?.version ?? null }; };
 
-const readUsers = async (raw: string | null) => openUsers(parseUsers(raw), await usersKey());
-const writeUsers = async (file: UsersFile) => { const key = await usersKey(); return serializeUsers(key ? await sealUsers(file, key) : file); };
-
-export async function loadUsers(): Promise<UsersFile> { return readUsers(await storage().readFile(opts.usersFile)); }
+export async function loadUsers(): Promise<UsersFile> { return (await readPeople()).file; }
 let usersCache: { file: UsersFile; at: number } | null = null;
 /**
- * Read the users file, change it and save it, as one step: if someone else saved it in between
+ * Read the people list, change it and save it, as one step: if someone else saved it in between
  * (two admins at once, or an invite used while an admin edits roles), it is read again and the
  * change re-applied, so neither save is lost. `change` may throw to refuse.
  */
-export async function updateUsers(change: (file: UsersFile) => UsersFile, message: string): Promise<{ file: UsersFile; commit: CommitResult }> {
+export async function updateUsers(change: (file: UsersFile) => UsersFile, _message?: string): Promise<{ file: UsersFile; commit: null }> {
   for (let attempt = 0; ; attempt++) {
-    const raw = await storage().readFile(opts.usersFile);
-    const file = change(await readUsers(raw));
+    const { file: before, version } = await readPeople();
+    const file = change(before);
     try {
-      const commit = await storage().commit({ message, files: [{ path: opts.usersFile, content: await writeUsers(file) }], expect: { [opts.usersFile]: raw } });
+      await requireStore().put(PEOPLE, JSON.stringify(file), version);
       usersCache = null;
-      return { file, commit };
+      return { file, commit: null };
     } catch (e) {
       if (!(e instanceof StaleWrite) || attempt >= 3) throw e instanceof StaleWrite ? new Error('Someone else changed the user list at the same moment. Try again.') : e;
     }
@@ -194,11 +190,11 @@ export async function updateUsers(change: (file: UsersFile) => UsersFile, messag
 }
 const USERS_TTL = 15_000;
 /** A miss may mean "saved a moment ago by another instance": re-read, but not more than this often. */
-const MISS_REREAD = 5_000;
+const MISS_REREAD = 2_000;
 /**
- * The users file, read at most every 15s. `want` says what the caller is looking for; when it isn't
- * there the file is read again (a brand-new user or passkey may have been saved elsewhere), at
- * most every 5s, so requests for someone who doesn't exist can't each cost a GitHub read.
+ * The people list, read at most every 15s. `want` says what the caller is looking for; when it
+ * isn't there the list is read again (a brand-new person or passkey may have been saved by another
+ * instance), at most every 2s.
  */
 export async function cachedUsers(want: (f: UsersFile) => boolean = () => true, now = Date.now()): Promise<UsersFile> {
   if (!usersCache || now - usersCache.at > USERS_TTL) usersCache = { file: await loadUsers(), at: now };
@@ -214,13 +210,14 @@ export async function activeUser(id: string, credential?: string, now = Date.now
   const match = (f: UsersFile) => f.users.find((u) => u.id === id && (!credential || u.credentials.some((c) => c.id === credential)));
   return match(await cachedUsers((f) => !!match(f), now)) ?? null;
 }
+export { emptyUsers };
 
 /**
- * How a commit message names someone: their name, or with names encrypted, their user id (the
- * editor shows the name again; a reader of the public repo sees only the id).
+ * How a commit message names someone. The repo may be public, so never by name: a GitHub login
+ * (public already) or a person's id; the editor's change history turns ids back into names.
  */
 export const named = (who: { id: string; name: string } | null | undefined): string | undefined =>
-  who ? (sealing() ? who.id : who.name) : undefined;
+  who ? (who.id.startsWith('gh:') ? `@${who.name}` : who.id) : undefined;
 
 /** Turns an id written by `named` back into the name, for the change history. */
 export async function nameFor(label: string): Promise<string> {

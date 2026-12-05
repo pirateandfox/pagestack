@@ -15,23 +15,30 @@ index.mjs              the Astro integration: options, virtual modules, injected
 bin/invite.mjs         CLI `pagestack-invite`: mints a one-time passkey invite link (plain JS, no deps)
 live.mjs               `@pirateandfox/pagestack/live`: liveEntries() for host list pages, liveGlobal() for globals, typed by live.d.mts (plain JS, no imports, so a
                        public build that never loads the editor can import it)
+src/worker.ts          Cloudflare entry: hands the bindings to state.ts, then the adapter
+src/upgrades.ts        the upgrades page's copy
 src/runtime.ts         the ONLY module hosts import at render time: types, nodeAttrs/fieldAttrs/child, newId, withDefaults, staticPages
 src/core/              pure logic, unit-tested, no DOM/Node: schema (validate, form groups), required (what is still to fill in), patch (undo/redo ops),
                        pages (slugs, new/copy page, redirects), insert (inserter items), sanitize (everything saved),
                        transform (Turn into), synced (patterns), frontmatter (Markdown files), media (upload rules), ratelimit,
                        storage (interface) + storage-local (fs) + storage-github (REST, one commit per save), auth (HMAC
-                       tokens, sessions), users (editor-users.json model)
-src/server/            context.ts (resolved options, storage instance, page IO), middleware.ts (auth guard),
+                       tokens, sessions), users (the people list), sitestore (the editor's own storage: D1, a JSON file,
+                       or memory), githubapp (GitHub App manifest, JWT, installation tokens), forms (form posts),
+                       updates (version compare), limits (Cloudflare free-plan limits)
+src/server/            context.ts (resolved options, storage instance, page IO), middleware.ts (auth guard, primary host),
+                       state.ts (site store, signing key, settings, GitHub App, tokens), email.ts (Resend / Cloudflare email),
                        webauthn.ts (passkey ceremonies), browse.ts (site path -> what Browse shows and edits),
                        live.ts (collections and globals read from storage for editor-rendered pages)
 src/routes/            edit-index.astro (/edit), edit-page.astro (/edit/<slug>, the shell), edit-global.astro
                        (/edit/global/<id>), edit-media, edit-users, edit-collection, edit-item, edit-site (/edit/site, Browse), Nav.astro, preview.astro
                        (/edit/preview/<slug>, renders the host's page in edit mode), login.astro, enroll.astro,
-                       api/{page,pages,global,patterns,images,users,collection,asset,auth,live,browse}.ts
+                       edit-setup, edit-settings, edit-inbox, edit-upgrades,
+                       api/{page,pages,global,patterns,images,users,collection,asset,auth,live,browse,setup,settings,inbox,updates,form}.ts
 src/client/            browser code for the shell: editor.ts (orchestration), state.ts (doc + history), tree.ts,
                        form.ts (schema -> sidebar form), inline.ts (click-to-edit text), rich.ts (rich-text toolbar,
                        links, paste), inserter.ts, picker.ts (images), pages.ts (/edit), global.ts (/edit/global), media.ts, users.ts, collection.ts, item.ts, upload.ts,
-                       browse.ts (Browse bar + frame), live.ts (Go live button),
+                       browse.ts (Browse bar + frame), live.ts (Go live button), setup.ts, settings.ts, inbox.ts,
+                       bell.ts, welcome.ts, limits.ts (free-plan banner),
                        ui.ts (toast, dialog, menu), icons.ts, auth.ts, invite.ts, shell.css, preview.css (injected
                        into the iframe)
 test/                  vitest unit tests for src/core (+ form.ts via happy-dom)
@@ -66,19 +73,30 @@ names. Everything the editor adds to a page, its CSS classes and its globals use
 (`data-ps-*`, `.ps-*`, `__PS_*__`); it replaced `ase`, from the original name, in 0.1.0-beta.8.
 
 Options (`index.mjs` JSDoc is the source of truth): `renderer`, `sections` (required); `pagesDir`,
-`imagesDir`, `uploadsDir`, `publicDir`, `usersFile`, `auth` (`passkey` | `none-behind-proxy` | `none`,
-dev only), `pages` (`false` for no block pages), `storage` (`local` | `github`), `github: { repo, branch?, pullRequest? }`, `enabled`,
+`imagesDir`, `uploadsDir`, `publicDir`, `auth` (`passkey` | `none-behind-proxy` | `none`,
+dev only), `pages` (`false` for no block pages), `storage` (`local` | `github`), `github: { repo?, branch?, live?, pullRequest? }` (repo detected from
+`git remote get-url origin` when left out), `liveRoutes`, `enabled`,
 `siteName`, `secretEnv`, `interactiveSelector`, `reservedSlugs`, `redirectsFile`, `patternsFile`, `clientIpHeader`.
 
-Environment at runtime (never in the repo): `EDITOR_SECRET` (16+ chars, signs sessions/challenges/
-invites), `EDITOR_DATA_KEY` (optional, 32+ chars, encrypts personal details in the users file), `EDITOR_ORIGIN` (set it in production), `EDITOR_PROXY_SECRET` (optional, with `none-behind-proxy`), `GITHUB_TOKEN` (github storage; contents + pull requests
-on one repo). The host conventionally gates the integration on `EDITOR=dev` / `EDITOR=1`.
+The editor's own state (settings, the signing key, the GitHub App, the people list, form
+submissions) lives in a site store (`src/core/sitestore.ts`): the D1 database bound as
+`PAGESTACK_DB` on Cloudflare, `.pagestack/site.json` on Node and in dev. Never site content. A
+Cloudflare deployment without the binding (a preview of another branch) has no editor.
+
+Environment at runtime (all optional on Cloudflare; never in the repo): `EDITOR_SECRET` (16+ chars;
+else a key is generated and kept in the store), `EDITOR_ORIGIN` (behind a proxy that rewrites Host),
+`EDITOR_PROXY_SECRET` (with `none-behind-proxy`), `GITHUB_TOKEN` (instead of the GitHub App),
+`RESEND_API_KEY`, `FORM_TO`, `FORM_FROM`, `TURNSTILE_SECRET`, `FORM_WEBHOOK_URL`,
+`NEWSLETTER_WEBHOOK_URL` (fallbacks for what Settings saves). The host conventionally gates the
+integration on `EDITOR=dev` / `EDITOR=1`.
 
 Build modes: with the integration disabled the host's build is untouched. Enabled in a build, the
 public pages are still prerendered and only the editor routes are server-rendered; if the host has
-no adapter we add `@astrojs/node` (standalone) and forward its hooks. If the host declares an
-adapter (e.g. Cloudflare) we use it, which is how the editor can run on the same deployment as
-the static site.
+no adapter we add `@astrojs/node` (standalone) and forward its hooks. With `@astrojs/cloudflare`
+the site is one Worker: `assets.run_worker_first` is set to `/edit`, `/edit/*`, `/api/editor/*`,
+`/api/pagestack/*` only, so every public request is a static asset that never runs code (free and
+unlimited), and the public HTML matches a plain build. Pages that must show unpublished content
+(`liveRoutes`, Browse) are served under `/edit/live/`, never at their public path.
 
 ## 3. Develop
 
@@ -116,7 +134,7 @@ Checklist for any change:
 3. The host's static build (`npm run build`) still has no `dist/server` and no editor attributes in
    its HTML, and the host's `npm test` passes.
 4. If you changed anything a host can observe (options, runtime exports, attribute names, routes,
-   storage format, `editor-users.json` shape), it is a breaking change: note it in CHANGELOG and
+   storage format, site store keys), it is a breaking change: note it in CHANGELOG and
    bump accordingly.
 5. Nothing site-specific landed in this package (grep for host names, class names, URLs). Anything a
    host might need to vary is an option with a sensible default.
@@ -185,22 +203,34 @@ Notes:
 
 - **The public site stays static and clean.** No editor code, CSS or attributes on public pages. A
   disabled integration must leave the host's build byte-identical.
-- **No hosted services, no database.** Content lives in the host's repo. The only server state is the
-  signed cookie. The secrets are `EDITOR_SECRET` (signing) and the optional `EDITOR_DATA_KEY`, which
-  encrypts names, emails and passkey labels in `editor-users.json` (`src/core/seal.ts`). Public keys
-  there are not secrets. With the data key set, commit messages name people by user id, never by name.
+- **Free on Cloudflare.** A site runs entirely in its owner's own GitHub and Cloudflare accounts,
+  using only features with generous free tiers (static assets, Workers, D1, Workers Builds, GitHub
+  Actions). No service run by the PageStack authors is required, and nothing is sent to them
+  unless the person opts in (the welcome card's newsletter box). The npm update check sends nothing
+  about the site and can be turned off. Content lives in the repo; the site store holds only the
+  editor's own state. Any new feature names the free allowance it uses (docs/deploy/staying-free.md).
+- **Smallest attack surface.** The public site is static files: no code runs on a public request
+  except the form endpoint. No passwords are stored anywhere: people sign in with GitHub or a
+  passkey. Secrets (the signing key, the GitHub App key, API keys) never go in the repo or the
+  browser, and keys saved in Settings are write-only. Every editor route requires sign-in, except
+  sign-in itself and setup before anything is connected; setup can only be completed by someone who
+  proves, with their own GitHub sign-in, that the app is installed on the site's repo. Everything
+  saved is validated. Security therefore rests on GitHub's and Cloudflare's: the docs tell owners
+  to turn on two-factor sign-in for both.
 - **Nothing site-specific.** No host names, class names, URLs or content in this package, its docs, CHANGELOG or ROADMAP (say "a host"). Vary it by option. Maintainers keep the list of sites that use PageStack outside this repo.
 - **Never commit to a host's `main` from the editor** unless the host configured that branch
   explicitly. The `github` storage commits to `github.branch` and can open a PR instead.
 - **Security before convenience.** `auth: 'none'` is refused in builds. New routes go behind the
-  middleware. Validate every page on save (`validateDoc`). Treat uploaded files and rich text as untrusted.
+  middleware. Validate every page on save (`validateDoc`). Treat uploaded files, rich text, form
+  posts and anything fetched (release notes) as untrusted: client code shows them as text, never HTML.
 - **The docs change with the code.** `docs/` is the full documentation (published at
   pagestack.dev/docs). A change people can see (an option, a field setting, a route, an editor
   screen) updates its page in the same commit. `test/docs.test.ts` fails on an option, field type,
   schema key, runtime export, environment variable or route with no docs, and on broken links
   between pages. Pages link to each other as relative `.md` files, so they read on GitHub too.
 - **Keep the host contract stable.** `src/runtime.ts` exports, option names, route paths, the
-  `data-ps-*` attributes, the page JSON shape and `editor-users.json` are public API. Changing them
+  `data-ps-*` attributes, the page JSON shape, the form field conventions (`_form`, `_page`, `_next`, …)
+  and the site store's keys are public API. Changing them
   is a major (or, pre-1.0, a clearly flagged minor) with a migration note.
 
 ## 7. Roadmap pointers

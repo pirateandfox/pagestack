@@ -2,7 +2,7 @@
 title: Getting help from Claude Code
 description: Prompts to paste into Claude Code for each going-live step, written so you never hand it an access key.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 [Claude Code](https://claude.com/claude-code) can read the site's repo, check settings, edit files
@@ -10,7 +10,8 @@ and explain what a dashboard is asking for. It's useful for going live, but it d
 your Cloudflare, GitHub or Resend accounts to help, and these prompts are written so it never gets
 any: you click the buttons, and it tells you what to click and checks your work.
 
-Open Claude Code in the site's folder (`cd my-site && claude`), then paste a prompt.
+Clone the site's repo from GitHub, open Claude Code in its folder (`cd my-site && claude`), then
+paste a prompt.
 
 ## Rules worth starting with
 
@@ -24,15 +25,17 @@ Paste this first, in any session that touches going live:
 ## Check the site builds
 
 > Install the dependencies and run `npm run build`. If it fails, tell me why in plain words and
-> fix it. Then tell me which settings to enter when I make a Cloudflare Pages project from this
-> repo by hand.
+> fix it. Then read `wrangler.jsonc` and tell me what Cloudflare will make and run for this site.
+> Don't deploy anything.
 
-## Connect the forms
+## Set up form email
 
-> This site is built from the PageStack starter. Read `src/lib/form-server.ts` and the README's
-> Forms section, then walk me through connecting Resend and Turnstile by hand, one step at a time.
-> Wait for me between steps. When I give you the Turnstile site key (it's public), put it in
-> `turnstileSiteKey` in `src/data/site.json`, build, and show me the diff before committing.
+> This site is built from the PageStack starter. Read `src/sections/Form.astro` and the README's
+> Forms section, then walk me through choosing how form submissions are emailed (the editor's
+> **Settings → Email**) and turning on Turnstile, one step at a time. Wait for me between steps.
+> When I give you the Turnstile site key (it's public), put it in `turnstileSiteKey` in
+> `src/data/site.json`, build, and show me the diff before committing. If I choose Cloudflare
+> email, add the `send_email` binding to `wrangler.jsonc` and show me the diff.
 
 ## Compare DNS records before moving a domain
 
@@ -50,13 +53,14 @@ Paste this first, in any session that touches going live:
 
 ## When a form doesn't arrive
 
-> A test form on the live site says it was sent, but nothing arrived. Read
-> `src/lib/form-server.ts` and tell me, in order, what to check in the Cloudflare and Resend
-> dashboards, and what each likely cause looks like. Don't ask me for any keys.
+> A test form on the live site was saved in the editor's Inbox, but the email didn't arrive. The
+> Inbox shows this status for it: <paste it>. Tell me, in order, what to check in the editor's
+> Settings and in the Cloudflare or Resend dashboard, and what each likely cause looks like. Don't
+> ask me for any keys.
 
 ## Before a handover
 
 > I'm handing this repo to its owner. Find everything that points at my accounts or organization
 > (the `github` option in `astro.config.mjs`, `src/data/site.json`, the README, `.github/`
-> workflows, `pages.dev` addresses) and list what to change after the transfer. Change only what I
-> approve.
+> workflows, `wrangler.jsonc`, `workers.dev` addresses) and list what to change after the
+> transfer. Change only what I approve.

@@ -30,35 +30,35 @@ PageStack takes the other route. It adds an editor **to the site itself**:
   change it, click an image to swap it, press **+** or **/** to add a block. If you've used the
   WordPress block editor, you already know it.
 - **Content is files in your repo.** Pages are JSON, posts are Markdown. Saving writes a file in dev
-  and makes **one commit** in production. No database, nothing stored anywhere else. `git log` is
-  your revision history.
-- **The public site stays fully static.** `astro build` is unchanged and ships no editor code. The
-  editor is a separate small deployment (a Cloudflare Worker or any Node host) that only exists
-  when you build it with `EDITOR=1`.
-- **Passkey sign-in.** Touch ID, Face ID, Windows Hello or a security key. No passwords, no user
-  database: invite someone with a single-use link.
+  and makes **one commit** in production. `git log` is your revision history.
+- **The public site stays fully static.** Public pages are plain files with no editor code, served
+  by Cloudflare for free. Code runs only for `/edit` and the site's forms.
+- **Your accounts, free.** One click on **Deploy to Cloudflare** puts a site in your own GitHub and
+  Cloudflare accounts, on their free plans. Nothing runs on anyone else's server.
+- **No passwords.** Sign in with GitHub, or with a passkey (Touch ID, Face ID, Windows Hello or a
+  security key) from a single-use invite.
+- **Forms included.** Submissions are kept in an inbox in the editor and emailed to you, with spam
+  protection.
 - **Draft, stage, publish.** Saves can go to a staging branch, and **Publish changes** puts them live
   in one step, so a dozen edits make one production build.
 
 ## How it works
 
 ```
-  your repo on GitHub                        the editor  (edit.example.com)
+  your repo on GitHub                        your Cloudflare account: one Worker
  ┌──────────────────────────┐   reads      ┌───────────────────────────────────┐
- │ src/content/pages/*.json │ ───────────▶ │ your Astro site + PageStack,       │
- │ src/content/posts/*.md   │              │ built with EDITOR=1                │
- │ public/images/…          │ ◀─────────── │ previews use your own components   │
- └────────────┬─────────────┘  one commit  │ passkey sign-in                    │
+ │ src/content/pages/*.json │ ───────────▶ │ /edit  the editor (sign-in)        │
+ │ src/content/posts/*.md   │              │ /api/pagestack/form  forms         │
+ │ public/images/…          │ ◀─────────── │ everything else: static files,     │
+ └────────────┬─────────────┘  one commit  │ no code runs                       │
               │                 per save   └───────────────────────────────────┘
-              │ your normal deploy (Pages, Netlify, Vercel…)
-              ▼
- ┌──────────────────────────┐
- │ public site: astro build │  static files, no editor code
- └──────────────────────────┘
+              │ Cloudflare rebuilds on       the editor's settings, sign-ins and
+              ▼ every push                   form submissions: a D1 database
 ```
 
-The editor only needs a GitHub token with *Contents: read and write* on the one repo. It never
-leaves the server.
+Saves use a GitHub App that you create in one click from the editor's setup page. It can only
+touch the one repo, and its key never leaves your Cloudflare account. You can also run the editor
+on any Node host with a GitHub token.
 
 ## Try it in two minutes
 

@@ -66,6 +66,7 @@ const boot = {
     <div id="ps-modal-root"></div>
     <script is:inline set:html={`window.__PS__ = ${JSON.stringify(boot).replace(/</g, '\\u003c')};`} />
     <script>
+      import '../client/limits.ts';
       import '../client/editor.ts';
       import '../client/live.ts';
     </script>

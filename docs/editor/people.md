@@ -1,9 +1,19 @@
 ---
 title: People and passkeys
-description: Signing in with a passkey, inviting people, roles, and removing someone.
+description: Signing in with GitHub or a passkey, inviting people, roles, and removing someone.
 sidebar:
   order: 5
 ---
+
+## Two ways to sign in
+
+- **Sign in with GitHub**, if you can write to the site's repository on GitHub. You're an admin.
+  Whoever looks after the repository adds or removes you there (the repository's **Settings →
+  Collaborators**), not in the editor.
+- **Sign in with a passkey**, from an invite link. You don't need GitHub for this.
+
+If you sign in with GitHub, you can add a passkey too, to skip GitHub next time on this device:
+**Settings → GitHub → Add a passkey on this device**.
 
 ## Passkeys
 
@@ -23,7 +33,7 @@ A sign-in lasts 12 hours.
 ## Joining
 
 An admin sends you an invite link. Open it on the device you'll edit from and press the button to
-create your passkey. That's it: you're signed in, and from then on you sign in with **Sign in with
+create your passkey. That's it: you're signed in, and from then on you sign in with **Sign in with a
 passkey**.
 
 Invite links work once, and expire after three days.
@@ -33,11 +43,15 @@ Invite links work once, and expire after three days.
 | Role | Can |
 |---|---|
 | **Editor** | Edit and save pages, posts, site settings and media. |
-| **Admin** | Everything an editor can, and also: publish changes, invite and remove people, change roles, hide or delete sample content, and put raw code (such as an embed) into code fields. |
+| **Admin** | Everything an editor can, and also: publish changes, invite and remove people, change roles, read the Inbox, change Settings, install updates, hide or delete sample content, and put raw code (such as an embed) into code fields. |
+
+Everyone who signs in with GitHub is an admin.
 
 ## The Users screen (admins)
 
-**Users** lists everyone who can edit, their passkeys, and invites nobody has used yet.
+**Users** lists everyone who signs in with a passkey, their passkeys, and invites nobody has used
+yet. On a site connected to GitHub it also says that anyone with write access to the repository can
+sign in with GitHub, and links to the repository's collaborators, where those people are managed.
 
 - **Invite someone**: their name, email and role, then **Create invite link**. You get a link to
   send them yourself; the editor doesn't send email.
@@ -46,7 +60,11 @@ Invite links work once, and expire after three days.
 - **Remove a passkey**, such as one on a lost phone. Anyone signed in with it is signed out.
 - **Remove a person**. They're signed out within seconds, everywhere.
 
-Every change here is saved to the site's history like any other edit.
+The list is kept in the editor's own storage, not in the site's files, so names and emails never
+end up in the repository.
+
+A passkey works on one address. If the editor moves to a new address (**Settings → Editing
+address**), people who sign in with a passkey need a new invite.
 
 ## Sites that use another sign-in
 

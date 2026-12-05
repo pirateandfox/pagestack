@@ -10,10 +10,11 @@ most of it will feel familiar.
 
 ## Getting in
 
-Your site's editor has its own address, often `edit.` in front of the site's (such as
-`edit.example.com`). Open it and press **Sign in with passkey**. Your device asks for your
-fingerprint, face or PIN, and you're in. There's no password. To get your first passkey, you need
-an invite link from someone who runs the site. See [People and passkeys](people.md).
+The editor is at `/edit` on the site's own address (such as `www.example.com/edit`). If you can
+write to the site's repository on GitHub, press **Sign in with GitHub**. Otherwise press **Sign in
+with a passkey**: your device asks for your fingerprint, face or PIN, and you're in. There's no
+password. To get your first passkey, you need an invite link from someone who runs the site. See
+[People and passkeys](people.md).
 
 ## The screens
 
@@ -25,11 +26,14 @@ The bar at the top of every screen links to them:
 | **Collections** (such as Posts or Events) | One screen each, listing the items. See [Posts, globals and media](collections-and-globals.md). |
 | **Site settings** | The site-wide things: menus, the footer, contact details. With only one, the link has its name instead, such as **Site details**. |
 | **Media** | Every image. Upload, search, see where one is used, delete. |
-| **Users** | Admins only. Who can edit, and invites. |
+| **Users** | Admins only. Who can sign in with a passkey, and invites. |
+| **Inbox** | Admins only. Messages sent through the site's forms. See [Inbox, settings and updates](inbox-and-settings.md). |
+| **Settings** | Admins only. Form email, spam protection, the editing address, GitHub and updates. |
 | **Browse site** | The site as visitors see it. Click around, then **Edit this page**. |
 | **Publish changes** | On sites with a staging step, when saved changes aren't live yet. See [Saving and publishing](saving-and-publishing.md). |
 
-Your name and **Sign out** are at the end.
+The bell at the end shows what's new: form messages, a new version of PageStack. Your name and
+**Sign out** come after it.
 
 ## Editing a page
 

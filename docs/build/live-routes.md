@@ -1,17 +1,17 @@
 ---
 title: Live list pages
-description: List pages, such as the home page or a blog index, that show saved posts in a deployed editor without a redeploy.
+description: List pages, such as the home page or a blog index, that Browse shows with saved posts before they go live.
 sidebar:
   order: 8
 ---
 
-A deployed editor carries a built copy of every page of the site, made when the editor was
-deployed. That's fine for pages stored as JSON, which the editor always renders fresh. But list
-pages, such as a blog index or a home page with "latest posts", would show the posts as they were
-at that moment. A post saved since wouldn't appear in them until the next deploy.
+**Browse** shows the site as it was last built. That's fine for pages stored as JSON, which the
+editor always renders fresh. But list pages, such as a blog index or a home page with "latest
+posts", would show the posts as they were at the last build. A post saved since, or still waiting
+on the staging branch, wouldn't appear in them.
 
-Name those pages in `liveRoutes`, and in the editor's build they're rendered on each request from
-what has been saved:
+Name those pages in `liveRoutes`, and Browse shows them rendered on request from what has been
+saved:
 
 ```js
 pagestack({
@@ -21,8 +21,12 @@ pagestack({
 ```
 
 Each entry is a URL path that matches a file in `src/pages`: `'/'` is `src/pages/index.astro`, and
-`'/blog'` is `src/pages/blog.astro` or `src/pages/blog/index.astro`. Only the editor's build changes;
-the public build still prerenders them as static pages.
+`'/blog'` is `src/pages/blog.astro` or `src/pages/blog/index.astro`. A path with no file of its own
+(a block page, or a dynamic route) is left out: block pages are shown from saved content anyway.
+
+The rendered copy lives under the editor, at `/edit/live/<path>` (`/edit/live` for the home page),
+where only signed-in people can reach it. The public page at the same path stays static: the
+public HTML is exactly what a plain build makes.
 
 ## Read collections with `liveEntries`
 
@@ -55,5 +59,7 @@ section) also show what's been saved.
 
 ## Sign-in
 
-These pages show unpublished work, so on the editor they need a signed-in editor, like everything
-else there. Opened directly in a browser, they land in **Browse**, with the editor's bar on top.
+These pages show unpublished work, so they're only under `/edit/live/`, behind the editor's
+sign-in. Opened directly in a browser, they land in **Browse**, with the editor's bar on top. Like
+the editor's previews, they run the site's own scripts but none from other sites, unless
+[`previewScripts`](../reference/options.md#previewscripts) says otherwise.

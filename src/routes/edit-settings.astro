@@ -1,0 +1,108 @@
+---
+// /edit/settings — admins: email for forms, spam protection, the editing address, GitHub, updates.
+// The screen fills itself from /api/editor/settings and /api/editor/updates (client/settings.ts).
+import { isAdmin, opts } from '../server/context';
+import Nav from './Nav.astro';
+import Head from './Head.astro';
+import '../client/shell.css';
+export const prerender = false;
+if (!isAdmin(Astro.locals)) return Astro.redirect('/edit');
+const github = opts.storage === 'github';
+---
+<!doctype html>
+<html lang="en">
+  <head><Head title={`${opts.siteName} — settings`} /></head>
+  <body class="ps-index">
+    <Nav current="settings" />
+    <main class="ps-index__main" id="ps-settings" data-github={github ? '1' : undefined}>
+      <header class="ps-index__head"><div><h1>Settings</h1><p class="ps-muted">For the editor and the site's forms. Keys you save here are kept in this site's own storage and never shown again.</p></div></header>
+
+      <section class="ps-panel" id="email">
+        <h2>Email for form submissions</h2>
+        <p>Every message sent through the site's forms is saved in the <a href="/edit/inbox">Inbox</a>. Email is optional: choose how you'd like to be told about new ones.</p>
+        <label class="ps-choice"><input type="radio" name="provider" value="none" /> <span><strong>Inbox only</strong><br /><span class="ps-muted">Nothing is emailed. Check the Inbox here.</span></span></label>
+        <label class="ps-choice"><input type="radio" name="provider" value="cloudflare" /> <span><strong>Cloudflare email</strong><br /><span class="ps-muted">Free, from your own domain. Needs the site's domain on Cloudflare.</span></span></label>
+        <label class="ps-choice"><input type="radio" name="provider" value="resend" /> <span><strong>Resend</strong><br /><span class="ps-muted">Free for 3,000 emails a month. Works with any domain you can add DNS records to.</span></span></label>
+
+        <div data-for="cloudflare" hidden>
+          <ol>
+            <li>Your site's domain needs to be on Cloudflare (Cloudflare dashboard → <em>Add a domain</em>). A <code>workers.dev</code> address can't send email.</li>
+            <li>In the Cloudflare dashboard open <em>Email Service</em> → <em>Email Sending</em> and add your domain. Cloudflare adds the DNS records for you.</li>
+            <li>On the free plan Cloudflare only sends to addresses you've verified: add the address below under <em>Destination addresses</em> and click the link Cloudflare emails you.</li>
+            <li data-cf-binding>Turn it on for this site: in the site's repository, add this to <code>wrangler.jsonc</code> and commit. The site rebuilds with it.<pre><code>{'"send_email": [{ "name": "EMAIL" }]'}</code></pre></li>
+          </ol>
+          <p class="ps-status" data-cf-state></p>
+        </div>
+        <div data-for="resend" hidden>
+          <ol>
+            <li>Make a free account at <a href="https://resend.com/signup" target="_blank" rel="noopener">resend.com</a>.</li>
+            <li>Open <em>Domains</em> → <em>Add domain</em>, enter your domain and add the records Resend shows (if your domain is on Cloudflare, Resend can add them for you). Wait until it says <em>Verified</em>.</li>
+            <li>Open <em>API Keys</em> → <em>Create API key</em>. Choose <em>Sending access</em> and your domain. Copy the key.</li>
+            <li>Paste it here and save.</li>
+          </ol>
+          <label>Resend API key <input type="password" name="resendKey" autocomplete="off" placeholder="re_…" /></label>
+          <p class="ps-muted" data-key-saved hidden>A key is saved. Paste a new one only to replace it.</p>
+        </div>
+        <div data-for="send" hidden>
+          <label>Send submissions to <input type="text" name="to" placeholder="you@example.com" autocomplete="email" /></label>
+          <span class="ps-muted">Several addresses: separate them with commas.</span>
+          <label>Send from <input type="text" name="from" placeholder="Website <forms@example.com>" /></label>
+          <span class="ps-muted">An address on your verified domain. Replies go to the visitor.</span>
+        </div>
+        <p class="ps-muted" data-from-env hidden>Email is set up with environment variables on this site. Saving here takes over from them.</p>
+        <div class="ps-actions">
+          <button type="button" class="ps-btn ps-btn--primary" data-save="email">Save</button>
+          <button type="button" class="ps-btn" data-test-email hidden>Send a test email</button>
+        </div>
+        <p class="ps-status" data-status="email" role="status"></p>
+      </section>
+
+      <section class="ps-panel" id="spam">
+        <h2>Spam protection</h2>
+        <p>Forms check Cloudflare Turnstile when it's set up: a free check that most visitors never see.</p>
+        <ol>
+          <li>In the Cloudflare dashboard open <em>Turnstile</em> → <em>Add widget</em>, add your site's domain(s), mode <em>Managed</em>.</li>
+          <li>Put the <strong>site key</strong> (public) where your site asks for it, usually in the site's details.</li>
+          <li>Paste the <strong>secret key</strong> here.</li>
+        </ol>
+        <label>Turnstile secret key <input type="password" name="turnstileSecret" autocomplete="off" /></label>
+        <p class="ps-muted" data-turnstile-saved hidden>A secret is saved. Paste a new one only to replace it, or clear it to stop checking.</p>
+        <div class="ps-actions"><button type="button" class="ps-btn ps-btn--primary" data-save="spam">Save</button></div>
+        <p class="ps-status" data-status="spam" role="status"></p>
+      </section>
+
+      <section class="ps-panel" id="address">
+        <h2>Editing address</h2>
+        <p>The editor works on one address: <strong data-primary></strong>. Copies of the site elsewhere (previews of other branches) have no editor.</p>
+        <p class="ps-muted">Moving to your own domain? First add it to the site in Cloudflare (the Worker → <em>Settings</em> → <em>Domains &amp; Routes</em> → <em>Add</em> → <em>Custom domain</em>), check the site opens there, then enter it here. Passkeys belong to an address: after the move, people who sign in with GitHub just sign in again; everyone else needs a new invite.</p>
+        <label>Edit on <input type="text" name="primaryHost" placeholder="www.example.com" /></label>
+        <div class="ps-actions"><button type="button" class="ps-btn" data-save="address">Move the editor</button></div>
+        <p class="ps-status" data-status="address" role="status"></p>
+      </section>
+
+      {github && (
+        <section class="ps-panel" id="github">
+          <h2>GitHub</h2>
+          <p data-github-line></p>
+          <div class="ps-actions">
+            <a class="ps-btn" data-app-link target="_blank" rel="noopener" hidden>The app on GitHub</a>
+            <button type="button" class="ps-btn" data-add-passkey hidden>Add a passkey on this device</button>
+            <button type="button" class="ps-btn ps-btn--ghost ps-btn--danger" data-disconnect hidden>Disconnect</button>
+          </div>
+          <p class="ps-muted" data-passkey-hint hidden>With a passkey you can skip GitHub next time you sign in here.</p>
+          <p class="ps-status" data-status="github" role="status"></p>
+        </section>
+      )}
+
+      <section class="ps-panel" id="updates">
+        <h2>Updates</h2>
+        <p data-version-line>Checking…</p>
+        <div data-notes></div>
+        <div class="ps-actions"><button type="button" class="ps-btn ps-btn--primary" data-update hidden>Update</button></div>
+        <p class="ps-status" data-status="updates" role="status"></p>
+        <label class="ps-choice"><input type="checkbox" name="updateCheck" /> <span>Check for new versions of PageStack<br /><span class="ps-muted">The editor asks the npm registry, a few times a day at most, for the newest version number. Nothing about your site or the people who edit it is sent.</span></span></label>
+      </section>
+    </main>
+    <script>import '../client/settings.ts';</script>
+  </body>
+</html>

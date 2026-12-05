@@ -1,20 +1,22 @@
 ---
 title: Cloudflare Workers
-description: Deploy the editor as a Cloudflare Worker, with its secrets and a custom domain.
+description: Deploy a PageStack site to Cloudflare by hand, as one Worker with a D1 database, and what PageStack changes in the build.
 sidebar:
   order: 3
 ---
 
-The editor runs well as a Worker: there's nothing to keep running, and the free plan is usually
-enough. You need `@astrojs/cloudflare` (version 13 or later) and `wrangler`.
+The [Deploy to Cloudflare button](../live/deploy-button.md) does all of this for the starter. This
+page is the same thing by hand, for any Astro site with PageStack.
+
+The whole site becomes one Worker. Cloudflare serves the built pages as static assets, free and
+without running any code; only the editor and the form endpoint run the Worker. You need
+`@astrojs/cloudflare` (version 13 or later) and `wrangler`.
 
 ```bash
-npm install --save-dev @astrojs/cloudflare wrangler
+npm install @astrojs/cloudflare wrangler
 ```
 
-## 1. Add the adapter, for the editor's build only
-
-The public site stays static, so only the editor's build gets the adapter:
+## 1. Add the adapter for the deployed build
 
 ```js
 // astro.config.mjs
@@ -23,13 +25,11 @@ import { defineConfig } from 'astro/config';
 const editor = process.env.EDITOR === 'dev' || process.env.EDITOR === '1';
 const deployed = process.env.EDITOR === '1';
 const { default: pagestack } = editor ? await import('@pirateandfox/pagestack') : {};
-const { default: cloudflare } = deployed && process.argv.includes('build') ? await import('@astrojs/cloudflare') : {};
+const { default: cloudflare } = deployed ? await import('@astrojs/cloudflare') : {};
 
 export default defineConfig({
   output: 'static',
-  ...(cloudflare
-    ? { adapter: cloudflare({ configPath: 'wrangler.editor.jsonc', prerenderEnvironment: 'node', imageService: 'passthrough' }) }
-    : {}),
+  ...(cloudflare ? { adapter: cloudflare({ prerenderEnvironment: 'node', imageService: 'passthrough' }) } : {}),
   integrations: [
     ...(editor
       ? [pagestack({
@@ -37,7 +37,7 @@ export default defineConfig({
           sections: './src/sections/index.ts',
           auth: deployed ? 'passkey' : 'none',
           storage: deployed ? 'github' : 'local',
-          github: { repo: 'acme/site', branch: 'develop', live: 'main' },
+          github: { branch: 'staging', live: 'main' },
           clientIpHeader: 'cf-connecting-ip',
         })]
       : []),
@@ -45,89 +45,133 @@ export default defineConfig({
 });
 ```
 
-- `prerenderEnvironment: 'node'` builds the site's own pages in Node, as the public build does, so
-  pages that read files at build time still work.
-- `imageService: 'passthrough'` leaves images as they are. The image service that resizes them
-  doesn't run on Workers.
-- `clientIpHeader: 'cf-connecting-ip'` gives the sign-in rate limit the visitor's real address.
-
-## 2. A Wrangler file for the editor
-
-Name it something other than `wrangler.jsonc`, so a Cloudflare Pages project for the public site
-doesn't pick it up:
-
-```jsonc
-// wrangler.editor.jsonc
-{
-  "name": "acme-site-editor",
-  "compatibility_date": "2026-11-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "main": "@astrojs/cloudflare/entrypoints/server",
-  "assets": { "directory": "./dist/client", "binding": "ASSETS" }
-}
-```
-
-Add `"account_id"` if your Cloudflare login can see several accounts.
-
-## 3. Build and deploy
-
 ```json
 {
   "scripts": {
-    "build:editor": "EDITOR=1 astro build",
-    "deploy:editor": "npm run build:editor && wrangler deploy --config dist/server/wrangler.json"
+    "build": "EDITOR=1 astro build",
+    "deploy": "wrangler deploy"
   }
 }
 ```
 
+- `output: 'static'` stays: every site page is still prerendered. Only PageStack's routes are
+  rendered on request.
+- `prerenderEnvironment: 'node'` builds the site's pages in Node, as a plain build does, so pages
+  that read files at build time still work.
+- `imageService: 'passthrough'` leaves images as they are. The image service that resizes them
+  doesn't run on Workers.
+- `clientIpHeader: 'cf-connecting-ip'` gives the sign-in rate limit the visitor's real address.
+- `github.repo` is read from the git remote at build time. Set it if the build runs somewhere
+  without one.
+
+## 2. The database
+
+The editor keeps its settings, signing key, GitHub app, passkey sign-ins and form submissions in a
+D1 database in your account. Never the site's content.
+
 ```bash
-npm run deploy:editor
+npx wrangler d1 create my-site
 ```
 
-Deploy the generated `dist/server/wrangler.json`, not your own file: the adapter writes the final
-config there, and PageStack adjusts it.
+It prints the database's id. Its tables are made on first use, so there are no migrations to run.
 
-## 4. Secrets
+## 3. The Wrangler file
 
-```bash
-npx wrangler secret put EDITOR_SECRET --name acme-site-editor   # 32+ random characters
-npx wrangler secret put EDITOR_ORIGIN --name acme-site-editor   # https://edit.example.com
-npx wrangler secret put GITHUB_TOKEN  --name acme-site-editor   # the fine-grained token
-npx wrangler secret put EDITOR_DATA_KEY --name acme-site-editor # 32+ random characters, for a public repo
+```jsonc
+// wrangler.jsonc
+{
+  "name": "my-site",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "assets": { "directory": "./dist/client", "binding": "ASSETS" },
+  "workers_dev": true,
+  "d1_databases": [{ "binding": "PAGESTACK_DB", "database_name": "my-site", "database_id": "<the id>" }],
+  // Previews of other branches get no database, so they have no editor.
+  "previews": {}
+}
 ```
 
-`EDITOR_DATA_KEY` encrypts names and emails in the users file. Keep a copy of it: see
-[Names and emails in a public repo](sign-in.md#names-and-emails-in-a-public-repo).
+- The binding must be called `PAGESTACK_DB`. Without it, the build warns, and on Cloudflare the
+  editor answers "No editor here".
+- Add `"account_id"` if your Cloudflare login can see several accounts.
+- To email form submissions through Cloudflare, add `"send_email": [{ "name": "EMAIL" }]`. See
+  [Forms, email and spam](../live/forms.md#cloudflare-email).
 
-Make a secret with `openssl rand -base64 32`. Until `EDITOR_SECRET` and `GITHUB_TOKEN` are set,
-every editor page explains which one is missing instead of failing.
+## 4. Build and deploy
 
-## 5. A custom domain
+```bash
+npm run build && npx wrangler deploy
+```
 
-In the Cloudflare dashboard: **Workers & Pages** → the editor's Worker → **Settings** → **Domains &
-Routes** → **Add** → **Custom domain**, such as `edit.example.com`. Set `EDITOR_ORIGIN` to the same
-address.
+The adapter writes the final config to `dist/server/wrangler.json`, PageStack adjusts it (see
+below), and `wrangler deploy` uses it.
 
-Passkeys are tied to the address they're made on. Choose the editor's final address before anyone
-enrols: a passkey made on `acme-site-editor.workers.dev` won't work on `edit.example.com`.
+To have Cloudflare build on every push instead: **Workers & Pages** → the Worker → **Settings** →
+**Build** → **Connect** to the GitHub repo, with build command `npm run build` and deploy command
+`npx wrangler deploy`. Other branches then build as previews, with no editor. See [Previews and
+staging](../live/previews.md).
+
+## 5. Connect GitHub
+
+Open `https://<name>.<account>.workers.dev/edit` and follow **Connect GitHub**. See
+[Connecting GitHub](github.md#connecting-github). There are no secrets to set: the signing key is
+made and kept in the database, and saves use the site's GitHub app.
+
+If you'd rather use a token, set it as a secret before anyone opens `/edit`:
+
+```bash
+npx wrangler secret put GITHUB_TOKEN    # a fine-grained token, see GitHub storage
+npx wrangler secret put EDITOR_SECRET   # 32+ random characters: openssl rand -base64 32
+```
+
+With `GITHUB_TOKEN` set, there's no setup page and no sign-in with GitHub. Make the first invite with
+[`pagestack-invite`](../reference/cli.md), using the same `EDITOR_SECRET`.
+
+## 6. A custom domain
+
+**Workers & Pages** → the Worker → **Settings** → **Domains & Routes** → **Add** → **Custom domain**,
+such as `www.example.com`. The domain's DNS has to be on Cloudflare. Then, in the editor, **Settings
+→ Editing address**: enter the domain and **Move the editor**.
+
+- The editor runs on one address. Other addresses redirect `/edit` there, and the editor's API
+  answers them with HTTP 421.
+- Keep `workers.dev` on. Sign-in with GitHub returns to the address the site's app was made on, then
+  hands you on to the editing address with a one-time link.
+- Passkeys belong to an address: one made on `workers.dev` won't work on the domain. Move the editor
+  before inviting people who use passkeys.
+
+### If the editing address is wrong
+
+If you enter an address the site doesn't answer on, `/edit` redirects there and you can't reach
+Settings to change it back. Clear it in the database: Cloudflare dashboard → **Storage & databases**
+→ **D1** → the database → **Console**:
+
+```sql
+UPDATE ps_kv SET v = json_remove(v, '$.primaryHost'), ver = ver + 1 WHERE k = 'settings';
+```
+
+Then `/edit` works on every address again until you set it.
 
 ## What PageStack changes in a Worker build
 
 You don't need to do anything for these. They're here so nothing is a surprise.
 
-- **Site pages need a sign-in.** The editor's build carries a built copy of every site page, and
-  Cloudflare would serve those files before any code runs: unpublished work, on the editor's domain,
-  with no sign-in. PageStack wraps the adapter's Worker entry and sets `assets.run_worker_first` in
-  `dist/server/wrangler.json`, so every request except hashed build files goes through the editor
-  first. A site page opened directly lands in **Browse**; loaded any other way, it needs a session.
-- **Headers for those pages.** A `_headers` file in the build gives them the editor's rules: framed
-  only by the editor, `noindex`, and scripts from the site itself only (see
-  [`previewScripts`](../reference/options.md#previewscripts)).
-- If your own Wrangler config sets `run_worker_first` to `false`, PageStack leaves it and warns you
-  that built pages are served without a sign-in.
+- **Only the editor runs code.** PageStack sets `assets.run_worker_first` in
+  `dist/server/wrangler.json` to `/edit`, `/edit/*`, `/api/editor/*` and `/api/pagestack/*`.
+  Everything else is a static file, served by Cloudflare without running the Worker. Patterns your
+  own config adds are kept. If your config sets it to `true`, PageStack leaves it and warns that
+  every page view would run the Worker.
+- **The Worker's entry** is PageStack's, wrapping the adapter's: it hands the Worker's bindings (the
+  database, variables) to the editor, then runs the adapter as usual.
+- **`workers.dev` stays out of search results.** A rule in the build's `_headers` file adds
+  `X-Robots-Tag: noindex` to the `workers.dev` address and its previews, and nothing else. The
+  site's own domain is indexed as usual.
+- **Live list pages** named in [`liveRoutes`](../reference/options.md#liveroutes) are also built to
+  render on request, at `/edit/live/<path>`, for Browse. The public page is unchanged.
+
+The public HTML is the same as a plain `astro build`: no editor code, no extra scripts.
 
 ## The free plan
 
-The Workers free plan allows 100,000 requests a day and 50 subrequests per request. Each editor
-action is a handful of GitHub requests, and PageStack reads folders in as few requests as it can, so
-a small team stays well inside it.
+See [Staying free](staying-free.md): what each part of the site uses, and the limits worth knowing.

@@ -2,7 +2,7 @@
 title: Keyboard shortcuts
 description: Every keyboard shortcut in the page editor.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 Press `?` in the editor to see these. On Windows and Linux, use Ctrl for ⌘.

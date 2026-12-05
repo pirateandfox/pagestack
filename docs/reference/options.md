@@ -29,7 +29,6 @@ Paths are relative to the project root.
 | [`imagesDir`](#imagesdir) | `'public/images'` |
 | [`uploadsDir`](#uploadsdir) | `'public/images/uploads'` |
 | [`publicDir`](#publicdir) | `'public'` |
-| [`usersFile`](#usersfile) | `'editor-users.json'` |
 | [`patternsFile`](#patternsfile) | `'src/content/pagestack-patterns.json'` |
 | [`redirectsFile`](#redirectsfile) | `'public/_redirects'` |
 | [`reservedSlugs`](#reservedslugs) | `[]` |
@@ -66,14 +65,14 @@ See [Editing an item on its page](../build/item-previews.md).
 
 ## `liveRoutes`
 
-Site paths that, in the editor's build only, are rendered on each request from saved content rather
-than prerendered:
+Site paths that **Browse** shows rendered on request from saved content, at `/edit/live/<path>`,
+rather than as built:
 
 ```js
 liveRoutes: ['/', '/blog']
 ```
 
-See [Live list pages](../build/live-routes.md).
+The public page stays static. See [Live list pages](../build/live-routes.md).
 
 ## `siteName`
 
@@ -87,21 +86,21 @@ allowed in `astro dev`; a build with it fails. See [Sign-in](../deploy/sign-in.m
 ## `storage`
 
 Where the editor reads and writes: `'local'` (the working tree) or `'github'` (commits through the
-GitHub API). Default: `'local'` in `astro dev`, `'github'` in a build. `'github'` needs
-`github.repo`. See [GitHub storage](../deploy/github.md).
+GitHub API). Default: `'local'` in `astro dev`, `'github'` in a build. `'github'` needs to know
+the repo: [`github.repo`](#github), or the build's git remote. See [GitHub storage](../deploy/github.md).
 
 ## `github`
 
 ```js
-github: { repo: 'acme/site', branch: 'develop', live: 'main', stagingUrl: 'https://develop.acme.pages.dev/' }
+github: { branch: 'staging', live: 'main', stagingUrl: 'https://staging-my-site.my-account.workers.dev/' }
 ```
 
 | Key | |
 |---|---|
-| `repo` | Required with GitHub storage. `owner/name`. |
+| `repo` | `owner/name`. Optional: by default, the repo the build was checked out from, read with `git remote get-url origin` (only `owner/name` is kept). A build with GitHub storage fails if it's neither set nor found. |
 | `branch` | Where saves go. Default: `main`. |
 | `live` | The branch the public site builds from. With it, saves stay on `branch` and **Publish changes** puts them on `live`. Must differ from `branch`. |
-| `stagingUrl` | The address of a preview of `branch`, linked from Publish changes. |
+| `stagingUrl` | The address of a preview of `branch`, linked from Publish changes. See [Previews and staging](../live/previews.md). |
 | `pullRequest` | `true` opens a pull request per save instead of committing to `branch`. Can't be used with `live`. |
 
 See [Where saves go](../deploy/github.md#where-saves-go).
@@ -129,11 +128,6 @@ served as files.
 
 Taken off a file's path to make its URL: with `'public'`, `public/images/a.jpg` is `/images/a.jpg`.
 Default: `'public'`.
-
-## `usersFile`
-
-The users file for passkey sign-in. Default: `'editor-users.json'`. See
-[Sign-in](../deploy/sign-in.md#the-users-file).
 
 ## `patternsFile`
 
@@ -175,7 +169,9 @@ Which scripts run in the editor's previews, Browse and live list pages:
 
 ## `secretEnv`
 
-The name of the environment variable that holds the signing secret. Default: `'EDITOR_SECRET'`.
+The name of the environment variable that holds the signing secret. Default: `'EDITOR_SECRET'`. The
+secret is optional: without it the editor makes a key and keeps it in its storage. See
+[Sessions](../deploy/sign-in.md#sessions).
 
 ## `clientIpHeader`
 

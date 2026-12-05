@@ -43,10 +43,10 @@ Your components import the file as usual: `import site from '../data/site.json'`
 
 ## Globals in a deployed editor: `liveGlobal`
 
-A component that imports a global directly gets the copy that was built into the editor. On a
-deployed editor, its header, footer and banners would then show the global as it was when the editor
-was deployed, even after someone changes it. The public site would have the change, but the editor
-wouldn't show it until it was deployed again.
+A component that imports a global directly gets the copy from the last build. In a deployed editor,
+its header, footer and banners would then show the global as it was at that build, even after
+someone saves a change to it. The editor wouldn't show the change until the change went live and the
+site was built again.
 
 Read globals through `liveGlobal` instead:
 

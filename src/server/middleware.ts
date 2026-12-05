@@ -1,15 +1,19 @@
 // Guards /edit/* and /api/editor/*. Public pages are untouched (and don't exist in SSR anyway:
 // they're prerendered). Uploads the build doesn't have are served by routes/uploaded.ts.
-import { SealError } from '../core/seal';
 import { defineMiddleware } from 'astro:middleware';
-import { activeUser, opts, secret, storage, publicUrl } from './context';
+import { FREE_PLAN_CODE, FREE_PLAN_HELP, FREE_PLAN_MESSAGE, hitFreePlanLimit } from '../core/limits';
+import { activeUser, loadUsers, opts, secret, publicUrl } from './context';
 import { SESSION_COOKIE, clearCookieHeader, readSession } from '../core/auth';
 import { roleOf } from '../core/users';
 import { rateLimiter } from '../core/ratelimit';
 import { withLive } from './live';
-import { isLiveRoute } from './browse';
+import { getSettings, githubCanEdit, githubReady, loadSecrets, siteStore } from './state';
 
-const PUBLIC = [/^\/edit\/login\/?$/, /^\/edit\/enroll\/?$/, /^\/api\/editor\/auth\//];
+const PUBLIC = [/^\/edit\/login\/?$/, /^\/edit\/enroll\/?$/, /^\/edit\/setup\/?$/, /^\/api\/editor\/auth\//, /^\/api\/editor\/setup\//];
+/** Reached on whichever address GitHub sends people back to, so not moved to the editing address. */
+const ANY_HOST = [/^\/api\/editor\/auth\/(github|handoff)$/, /^\/api\/editor\/setup\//];
+/** Open while the site isn't connected yet. */
+const SETUP = [/^\/edit\/setup\/?$/, /^\/api\/editor\/setup\//, /^\/api\/editor\/auth\//, /^\/edit\/enroll\/?$/];
 const authAttempts = rateLimiter({ limit: 30, windowMs: 5 * 60_000 });
 
 const json = (body: unknown, status: number, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -35,6 +39,8 @@ function crossSite(request: Request, url: URL): boolean {
 const SITE_SCRIPTS_ONLY = "; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:";
 
 function harden(res: Response, url: URL, sandbox: boolean, frame = false): Response {
+  // The setup page posts the site's App manifest to GitHub; no other form leaves the editor.
+  const forms = url.pathname.replace(/\/$/, '') === '/edit/setup' ? "'self' https://github.com" : "'self'";
   const h = res.headers;
   try {
     h.set('x-robots-tag', 'noindex');
@@ -45,13 +51,11 @@ function harden(res: Response, url: URL, sandbox: boolean, frame = false): Respo
     h.set('cross-origin-opener-policy', 'same-origin');
     // No inline event handler attributes anywhere in the editor or the site pages it shows: the
     // editor never writes them, and they are how injected markup would run.
-    h.set('content-security-policy', `frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src-attr 'none'${sandbox ? '; sandbox allow-scripts allow-forms allow-popups' : ''}${frame ? SITE_SCRIPTS_ONLY : ''}`);
+    h.set('content-security-policy', `frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action ${forms}; script-src-attr 'none'${sandbox ? '; sandbox allow-scripts allow-forms allow-popups' : ''}${frame ? SITE_SCRIPTS_ONLY : ''}`);
     if ((process.env.EDITOR_ORIGIN || url.origin).startsWith('https:')) h.set('strict-transport-security', 'max-age=31536000');
   } catch { /* an immutable Response, e.g. a redirect from a host's own middleware */ }
   return res;
 }
-
-let warned = false;
 
 /** Compare secrets without an early exit, so response time says nothing about how much matched. */
 function sameText(a: string, b: string): boolean {
@@ -62,51 +66,58 @@ function sameText(a: string, b: string): boolean {
 }
 
 
-/** A deployed editor missing a secret it can't work without: said plainly rather than a 500. */
-function setupProblem(): string | null {
-  if (opts.storage === 'github' && !(process.env.GITHUB_TOKEN || process.env.EDITOR_GITHUB_TOKEN)) {
-    return 'The editor is not connected to GitHub yet. Add a GITHUB_TOKEN secret (a fine-grained token for this repository with Contents: read and write) to the editor deployment.';
-  }
-  if (opts.auth === 'passkey' && (process.env[opts.secretEnv] ?? '').length < 16) {
-    return `The editor has no signing key yet. Add an ${opts.secretEnv} secret (at least 16 random characters) to the editor deployment.`;
-  }
-  const dataKey = process.env.EDITOR_DATA_KEY ?? '';
-  if (dataKey && dataKey.length < 32) return 'EDITOR_DATA_KEY is too short. Use at least 32 random characters, such as the output of: openssl rand -base64 32.';
-  return null;
+/** Nobody can sign in yet: the site isn't connected to GitHub, or (without GitHub) has nobody on its list. */
+async function needsSetup(): Promise<boolean> {
+  if (opts.auth !== 'passkey') return false;
+  if (opts.storage === 'github') return !(await githubReady());
+  return (await loadUsers()).users.length === 0;
 }
+
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-function setupPage(message: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Editor setup needed</title>
+function setupPage(message: string, title = 'One more setup step', after = 'Once it is added, reload this page.'): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)}</title>
 <style>body{font:16px/1.55 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f6f4;color:#1d1d1b}main{max-width:34rem;padding:2rem;background:#fff;border:1px solid #e3e3df;border-radius:12px}h1{font-size:1.25rem;margin:0 0 .5rem}p{margin:.5rem 0 0}</style></head>
-<body><main><h1>One more setup step</h1><p>${escapeHtml(message)}</p><p>Once it is added, reload this page.</p></main></body></html>`;
+<body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${after ? `<p>${escapeHtml(after)}</p>` : ''}</main></body></html>`;
 }
+
+const page = (status: number, html: string, headers: Record<string, string> = {}) => new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   if (ctx.isPrerendered) return next(); // public pages, which never carry a session
   const { pathname } = ctx.url;
   const { request } = ctx;
   const isEditor = pathname === '/edit' || pathname.startsWith('/edit/') || pathname.startsWith('/api/editor/');
-  // A site page rendered live shows saved, unpublished work: editors only.
-  const isLive = !isEditor && isLiveRoute(pathname);
-
-  if (!isEditor && !isLive) return next();
+  if (!isEditor) return next();
+  const isApi = pathname.startsWith('/api/');
 
   // A form POST here is the Preview button: an unsaved draft shown in its own tab, walled off from the session.
   const sandbox = pathname.startsWith('/edit/preview') && request.method === 'POST' && !(request.headers.get('content-type') ?? '').includes('json');
-  // Site pages shown inside the editor (previews, Browse, live list pages) run the site's own
+  // Site pages shown inside the editor (previews, Browse's live list pages) run the site's own
   // scripts but nothing from other origins: no analytics counting editors, no captchas or chat.
-  const frame = request.method === 'GET' && (isLive || /^\/edit\/preview(-item)?\//.test(pathname)) && opts.previewScripts !== 'all';
+  const frame = request.method === 'GET' && /^\/edit\/(preview(-item)?|live)\//.test(pathname) && opts.previewScripts !== 'all';
   const done = (res: Response) => harden(res, ctx.url, sandbox, frame);
 
-  if (opts.command === 'build' && !warned) {
-    warned = true;
-    if (opts.auth === 'passkey' && !process.env.EDITOR_ORIGIN) console.warn('[pagestack] Set EDITOR_ORIGIN to the public https origin: without it invite links trust the Host header, and behind a proxy cookies may not be marked Secure.');
-  }
   if (crossSite(request, ctx.url)) return done(json({ error: 'cross-site request refused' }, 403));
-  const missing = setupProblem();
-  if (missing) {
-    if (pathname.startsWith('/api/')) return done(json({ error: missing }, 503));
-    return done(new Response(setupPage(missing), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
+
+  // A copy of the site with no store (a branch Preview on Cloudflare) has no editor.
+  if (!siteStore()) {
+    const msg = 'This copy of the site has no editor. Editing happens on the site\'s main address.';
+    return done(isApi ? json({ error: msg }, 404) : page(404, setupPage(msg, 'No editor here', '')));
+  }
+  await loadSecrets();
+
+  // The editor runs on one address. Passkeys belong to an address, so it matters which.
+  if (!ANY_HOST.some((re) => re.test(pathname))) {
+    const { primaryHost } = await getSettings();
+    if (primaryHost && primaryHost !== ctx.url.host && opts.command === 'build') {
+      if (isApi) return done(json({ error: `The editor is at https://${primaryHost}/edit` }, 421));
+      return done(new Response(null, { status: 302, headers: { location: `https://${primaryHost}${pathname}${ctx.url.search}` } }));
+    }
+  }
+
+  if (await needsSetup() && !SETUP.some((re) => re.test(pathname))) {
+    if (isApi) return done(json({ error: 'The editor is not set up yet. Open /edit.' }, 503));
+    return done(new Response(null, { status: 302, headers: { location: '/edit/setup' } }));
   }
 
   if (pathname.startsWith('/api/editor/auth/') && request.method === 'POST') {
@@ -116,20 +127,24 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
   if (opts.auth === 'passkey' && !PUBLIC.some((re) => re.test(pathname))) {
     const session = await readSession(request.headers.get('cookie'), secret());
-    let user: Awaited<ReturnType<typeof activeUser>> = null;
-    try { user = session && await activeUser(session.sub, session.cred); } catch (e) {
-      // The users file is encrypted and the key is missing or wrong: say so, like a missing secret.
-      if (!(e instanceof SealError)) throw e;
-      if (pathname.startsWith('/api/')) return done(json({ error: e.message }, 503));
-      return done(new Response(setupPage(e.message), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
+    let who: { id: string; name: string; role: 'admin' | 'editor' } | null = null;
+    if (session) {
+      // GitHub people: repo writers, checked with GitHub (cached for minutes). A GitHub person who
+      // added a passkey signs in with it as the same id, and the same check applies.
+      const viaGithub = session.sub.startsWith('gh:');
+      const listed = session.cred || !viaGithub ? await activeUser(session.sub, session.cred) : null;
+      if (viaGithub) {
+        const login = listed?.github?.login ?? session.name;
+        if ((!session.cred || listed) && await githubCanEdit(login).catch(() => false)) who = { id: session.sub, name: login, role: 'admin' };
+      } else if (listed) who = { id: listed.id, name: listed.name, role: roleOf(listed) };
     }
-    if (!user) {
+    if (!who) {
       // A valid session for someone who was removed ends here, without waiting for it to expire.
       const headers: Record<string, string> = session ? { 'set-cookie': clearCookieHeader(SESSION_COOKIE, ctx.url.protocol === 'https:') } : {};
-      if (pathname.startsWith('/api/')) return done(json({ error: 'unauthenticated' }, 401, headers));
-      return done(new Response(null, { status: 302, headers: { ...headers, location: `/edit/login?next=${encodeURIComponent(pathname)}` } }));
+      if (isApi) return done(json({ error: 'unauthenticated' }, 401, headers));
+      return done(new Response(null, { status: 302, headers: { ...headers, location: `/edit/login?next=${encodeURIComponent(pathname + ctx.url.search)}` } }));
     }
-    ctx.locals.editorUser = { id: user.id, name: user.name, role: roleOf(user) };
+    ctx.locals.editorUser = who;
   } else if (opts.auth === 'none-behind-proxy') {
     // Identity comes from the proxy that already authenticated the request (Cloudflare Access,
     // oauth2-proxy, …). No identity means the request didn't come through it.
@@ -140,13 +155,17 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     if (!who && opts.command === 'build') return done(json({ error: 'no identity from the proxy' }, 401));
     if (who) ctx.locals.editorUser = { id: who, name: who, role: 'admin' };
   }
-  // A live site page opened directly rather than inside Browse: show it with the editor's bar.
-  // Deployed editors only; in `astro dev` the site's pages stay plain pages.
-  if (isLive && opts.command === 'build' && request.method === 'GET' && request.headers.get('sec-fetch-dest') === 'document') {
-    return done(new Response(null, { status: 302, headers: { location: `/edit/site?path=${encodeURIComponent(pathname)}` } }));
+  // A live list page opened directly rather than inside Browse: show it with the editor's bar.
+  if (pathname.startsWith('/edit/live/') && request.method === 'GET' && request.headers.get('sec-fetch-dest') === 'document') {
+    return done(new Response(null, { status: 302, headers: { location: `/edit/site?path=${encodeURIComponent(pathname.slice('/edit/live'.length) || '/')}` } }));
   }
-  // Host code rendered here (liveRoutes, previews) reads collections from storage.
-  const res = await withLive(() => next());
+  // Host code rendered here (live list pages, previews) reads collections from storage.
+  let res: Response;
+  try { res = await withLive(() => next()); }
+  catch (e) {
+    if (!hitFreePlanLimit(String((e as Error)?.message ?? e))) throw e;
+    return done(isApi ? json({ error: FREE_PLAN_MESSAGE, code: FREE_PLAN_CODE }, 503) : new Response(setupPage(FREE_PLAN_MESSAGE, 'Over the free plan', `What to do: ${FREE_PLAN_HELP}`), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }));
+  }
   // The item frame is sandboxed with no scripts, so the site's scripts there would only fail
   // (one console error each); leave them out.
   if (!sandbox && pathname.startsWith('/edit/preview-item/') && !ctx.url.searchParams.has('view') && (res.headers.get('content-type') ?? '').includes('text/html')) {

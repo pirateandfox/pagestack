@@ -31,8 +31,8 @@ Where an upload goes depends on [storage](../deploy/github.md):
 - **Local** (development): written straight into `uploadsDir`. Commit it with the rest.
 - **GitHub**: kept on a branch called `pagestack-uploads` until the next save, of anything, which
   commits every waiting upload along with what's being saved. So a burst of uploads and a save
-  make one commit, not one each. Uploads that aren't in this editor's build yet are served by the
-  editor itself, to signed-in editors only.
+  make one commit, not one each. Uploads that aren't in the site's last build yet are served by
+  the editor itself, to signed-in editors only.
 
 ## Deleting
 

@@ -36,12 +36,13 @@ In development there is no sign-in, and Save writes straight to the files in `sr
 | `npm run dev` | The site alone. No editor, and nothing can write to your content. |
 | `npm run dev:editor` | The site plus the editor at `/edit`. Saves write to your working tree. |
 
-`dev:editor` is `EDITOR=dev astro dev`. The editor only loads when `EDITOR` is set, so the plain
-build (`npm run build`) is the static site with no editor code at all.
+`dev:editor` is `EDITOR=dev astro dev`. The editor only loads when `EDITOR` is set. `npm run build`
+is `EDITOR=1 astro build`, the site as it's deployed: the static pages, which have no editor code in
+them, plus the editor at `/edit`.
 
 ## Next
 
-- To put the editor online for other people, see [Deploy](../deploy/overview.md).
+- To put the site and its editor online, for free, see [Go live](../live/overview.md).
 - To add PageStack to a site you already have, see [Add PageStack to an Astro site](install.md).
 - To understand what you just used, read [How it works](how-it-works.md).
 

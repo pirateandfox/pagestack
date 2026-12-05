@@ -1,11 +1,14 @@
 ---
 // /edit/users — who can edit, their passkeys, and invites. Admins only.
 import { isAdmin, opts } from '../server/context';
+import { githubSignIn, siteRepo } from '../server/state';
 import Nav from './Nav.astro';
 import '../client/shell.css';
 export const prerender = false;
 if (!isAdmin(Astro.locals)) return Astro.redirect('/edit');
 const passkey = opts.auth === 'passkey';
+const github = passkey && await githubSignIn();
+const repo = siteRepo();
 ---
 <!doctype html>
 <html lang="en">
@@ -19,7 +22,8 @@ const passkey = opts.auth === 'passkey';
   <body class="ps-index">
     <Nav current="users" />
     <main class="ps-index__main">
-      <header class="ps-index__head"><div><h1>Users</h1><p class="ps-muted">Admins manage people and can write raw HTML. Editors do everything else.</p></div></header>
+      <header class="ps-index__head"><div><h1>Users</h1><p class="ps-muted">Admins manage people, settings and the inbox, and can write raw HTML. Editors do everything else.</p></div></header>
+      {github && <p class="ps-panel">Anyone with write access to <strong>{repo}</strong> on GitHub can sign in with GitHub, as an admin. To add or remove them, change who can write to the repository on GitHub (<a href={`https://github.com/${repo}/settings/access`} target="_blank" rel="noopener">Collaborators</a>). The people below sign in with a passkey.</p>}
       {passkey ? (
         <>
           <ul class="ps-pagelist" id="ps-users"></ul>
@@ -36,7 +40,7 @@ const passkey = opts.auth === 'passkey';
               <button type="submit" class="ps-btn ps-btn--primary ps-btn--small">Create invite link</button>
               <output></output>
             </form>
-            <p class="ps-muted">The link lets them create a passkey for this site. It works once and expires after 3 days. Until it's used it's listed above, where you can withdraw it. Their public key is committed to <code>{opts.usersFile}</code>; nothing secret is stored.</p>
+            <p class="ps-muted">The link lets them create a passkey for this site. It works once and expires after 3 days. Until it's used it's listed above, where you can withdraw it. Only their name, email and their passkey's public key are kept, in this site's own storage, not in the repository. Nothing secret is stored.</p>
           </details>
         </>
       ) : <p>People are managed by your login proxy, not here.</p>}

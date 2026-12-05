@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.0-beta.26 — 2026-12-05
+
+**Breaking: anyone can set up a site on their own free GitHub and Cloudflare accounts.** Existing sites need the migration below.
+
+- **One Cloudflare Worker per site.** With `@astrojs/cloudflare`, Cloudflare serves every public page as a static file (free, unlimited, no code runs) and the Worker runs only for `/edit`, `/edit/*`, `/api/editor/*` and `/api/pagestack/*` (`assets.run_worker_first`, set by the integration). The public HTML is the same as a plain build. A `_headers` rule keeps `*.workers.dev` addresses out of search results. The separate editor Worker, its gate (`src/server/gate.ts`) and the Cloudflare Pages public site are no longer needed.
+- **The editor keeps its own state in a D1 database** bound as `PAGESTACK_DB` (on Node and in dev, `.pagestack/site.json`): settings, the signing key, the GitHub App, the people list and form submissions. Never site content. A deployment without the binding, such as a preview of another branch, has no editor: you edit on one address.
+- **Setup page, `/edit/setup`.** Connect GitHub creates a GitHub App from a manifest in your own account or organization, scoped to the site's repo. The first person to finish, proving with their own GitHub sign-in that the app is installed on the repo the site was built from, connects the site. Saves then use the app's one-hour, one-repo tokens. `GITHUB_TOKEN` still works and wins when set. `github.repo` is optional: it's read from `git remote get-url origin` at build time.
+- **Sign in with GitHub.** Anyone with write access to the repo signs in as an admin, checked against GitHub. Passkeys stay for invited people who don't use GitHub, and GitHub people can add one in Settings.
+- **`EDITOR_SECRET` is optional on Cloudflare**: without it a signing key is generated and kept in the database.
+- **One editing address.** The editor answers on the address it was set up on, changed in Settings → Editing address; other hosts redirect there.
+- **Live list pages moved to `/edit/live/<path>`.** `liveRoutes` pages and Browse's live frames are no longer served at their public path, which is always static now.
+- **Forms**: `POST /api/pagestack/form` saves every submission to a new **Inbox** (`/edit/inbox`), then emails it through Resend or Cloudflare email if set up, then calls `FORM_WEBHOOK_URL` / `NEWSLETTER_WEBHOOK_URL`. Origin check, size limit, per-address rate limit, honeypot, minimum fill time and Turnstile.
+- **Settings** (`/edit/settings`, admins): email (Inbox only, Cloudflare email, or Resend with a pasted key; keys are write-only), a test email, the Turnstile secret, the editing address, GitHub, updates.
+- **Updates**: the editor asks npm for the newest version (at most every 6 hours, sends nothing about the site, can be turned off). A bell in the top bar shows it with its release notes, from a new `pagestack.releases` field in package.json. Breaking releases are flagged and can't be installed with one click; others install with **Update**, which runs the site's `pagestack-update.yml` workflow (the starter ships it): install, build, test, commit only if all pass.
+- **Upgrades page** (`/edit/upgrades`) and a welcome card after setup with an optional, unticked newsletter box. Nothing is sent unless it's ticked.
+- **A plain message when a site outgrows Cloudflare's free plan** (more than 50 outside requests, or too much CPU, in one request) instead of a bare error.
+- **Removed**: the `usersFile` option, `editor-users.json`, `EDITOR_DATA_KEY` and its encryption (beta.25). People are no longer in the repo at all.
+
+### Migrating a site from beta.25
+
+1. `npm install @pirateandfox/pagestack@0.1.0-beta.26 @astrojs/cloudflare --save-exact`.
+2. Build the whole site with the editor: `"build": "EDITOR=1 astro build"`, with the Cloudflare adapter in `astro.config.mjs` whenever `EDITOR=1`, `storage: 'github'`, `auth: 'passkey'`.
+3. One `wrangler.jsonc`: `"assets": { "directory": "./dist/client", "binding": "ASSETS" }`, `"d1_databases": [{ "binding": "PAGESTACK_DB", "database_name": "<site>" }]` (create it with `npx wrangler d1 create <site>`), `"previews": {}`. Remove any `run_worker_first` you set; the integration sets it.
+4. Point the site's forms at `/api/pagestack/form` and remove the old form function. Any other Pages Function (`functions/`) doesn't run on a Worker: rewrite it as an Astro endpoint with `export const prerender = false` (for example `src/pages/api/geo.ts`) and add its path to `assets.run_worker_first` in `wrangler.jsonc`. The integration keeps paths you list there.
+5. Connect the repo in Cloudflare (Workers → the Worker → Settings → Builds) and deploy. Check the public site on its `workers.dev` address; the old site keeps serving the domain meanwhile.
+6. Move the custom domain from the old Pages project to the new Worker.
+7. Open `/edit` on the custom domain (passkeys belong to the address they were made on, so set up where people will edit) and Connect GitHub. Re-invite passkey people from Users.
+8. Once it works, delete `GITHUB_TOKEN`, `EDITOR_DATA_KEY` and `editor-users.json`, and retire the old editor Worker and the Pages project.
+
 ## 0.1.0-beta.25 — 2026-12-04
 
 - **Names and emails can be kept out of a public repo.** Set a new secret, `EDITOR_DATA_KEY` (32+ random characters), on the editor's server, and the editor encrypts every name, email and passkey label in `editor-users.json`, including pending invites. Commit messages then name people by user id (`Edited by u_3f9a2c…`), and the history and Go live screens turn the id back into the name for people signed in. AES-256-GCM, with keys derived by HKDF and an IV derived from each value, so saving the file changes only what really changed. Without the key nothing changes. With it, a file written before is read as it is and encrypted the next time it is saved. A missing, short or wrong key shows a setup page instead of an error. Keep a copy: without it the file can't be read. See docs, Sign-in, "Names and emails in a public repo".

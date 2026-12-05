@@ -73,8 +73,9 @@ describe('Browse: what a path shows and edits', () => {
     expect(await resolve('/golf/')).toMatchObject({ kind: 'page', frame: '/edit/preview/golf?view=1', edit: '/edit/golf' });
   });
 
-  it('a list page in liveRoutes renders itself; anything else is the built copy with no editor', async () => {
-    expect(await resolve('/articles/')).toEqual({ path: '/articles/', kind: 'live', frame: '/articles/', edit: null });
+  it('a list page in liveRoutes renders under /edit/live; anything else is the public page, with no editor', async () => {
+    expect(await resolve('/articles/')).toEqual({ path: '/articles/', kind: 'live', frame: '/edit/live/articles', edit: null });
+    expect(await resolve('/')).toEqual({ path: '/', kind: 'live', frame: '/edit/live', edit: null });
     expect(await resolve('/listen/')).toEqual({ path: '/listen/', kind: 'snapshot', frame: '/listen/', edit: null });
   });
 

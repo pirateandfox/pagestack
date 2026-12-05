@@ -43,6 +43,20 @@ Host sites pin an npm version and bump when they want a new one.
 - [x] Hide Astro's dev toolbar inside the editor's preview.
 - [x] Admin-only Publish changes; withdraw an unused invite; logout by POST only; no lost writes to the users file.
 
+## Anyone can set up a site (0.1.0-beta.26)
+
+- [x] **One Worker per site**: static assets for every public page, the Worker only for `/edit` and forms.
+- [x] **Setup page**: Connect GitHub creates a GitHub App from a manifest in the owner's account; first to prove access to the repo claims the site.
+- [x] **Sign in with GitHub** (anyone who can write to the repo); passkeys stay for invited people.
+- [x] The editor's own state (settings, people, keys, submissions) in D1, not the repo.
+- [x] **Forms**: inbox in the editor, email through Resend or Cloudflare, Turnstile.
+- [x] **Updates**: bell, release notes, breaking changes flagged, one-click update through the site's own GitHub Action.
+- [x] A clear message when a site outgrows Cloudflare's free plan.
+- [ ] Deploy to Cloudflare button on the starter, tested from a brand-new account.
+- [ ] "Start a site" on pagestack.dev.
+- [ ] Forms straight into a CRM (Stack) as an option.
+- [ ] Collections of thousands of items: list them a page at a time, so one request never needs more than the free plan's 50 outside requests.
+
 ## Before 1.0
 
 - [ ] A week of real use of Go live on a production site.
@@ -55,10 +69,12 @@ Host sites pin an npm version and bump when they want a new one.
 - Scheduled publish (commit now, merge at a time) via a GitHub Action.
 - Image focal point + crop presets.
 - Multi-site: one editor deployment, several repos.
-- **Comments on posts**, for sites moving from WordPress whose blogs are still in use. Approved comments are files in the host's repo, built into each post, so the site stays static. Holding new comments for approval is done by a separate comment service outside this package (it needs storage, which this package doesn't use). Possible here later: an optional editor screen to moderate comments from that service.
+- **Comments on posts**, for sites moving from WordPress whose blogs are still in use. Approved comments are files in the host's repo, built into each post, so the site stays static. Holding new comments for approval is a separate comment service today; it could move into each site's own Worker and D1 later.
 
 ## Non-goals
 
-- A database, a hosted service, or anything holding content outside the repo.
+- Content anywhere but the repo. (The editor's own state lives in the site's D1 database.)
+- Requiring any service run by the PageStack authors, or anything beyond the free plans of GitHub and Cloudflare.
+- Passwords.
 - Rendering with anything other than the host site's own Astro components.
 - Loading editor code on public pages.

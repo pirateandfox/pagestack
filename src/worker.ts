@@ -1,13 +1,14 @@
-// The editor's Cloudflare Worker entry. PageStack puts it in place of @astrojs/cloudflare's own
-// entry in editor builds (index.mjs), so hosts change nothing: site pages are checked here
-// (server/gate.ts), then everything goes to the adapter as before.
+// The site's Cloudflare Worker entry, in place of @astrojs/cloudflare's own (index.mjs). It runs
+// only for the editor's routes and the site's form endpoint: every public page and file is served
+// by Cloudflare as a static asset without running it (`assets.run_worker_first`, set at build).
+// It hands the Worker's bindings (the site's D1 database, variables) to the editor, then
+// everything goes to the adapter as before.
 // @ts-ignore: the host's dependency, present whenever this file is used
 import { handle } from '@astrojs/cloudflare/handler';
-import { gateSitePage } from './server/gate';
-import { opts, secret } from './server/context';
 
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
-    return (await gateSitePage(request, { auth: opts.auth, secret })) ?? handle(request, env, ctx);
+  async fetch(request: Request, env: Record<string, unknown>, ctx: unknown) {
+    (globalThis as { __PS_ENV__?: unknown }).__PS_ENV__ = env;
+    return handle(request, env, ctx);
   },
 };

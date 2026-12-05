@@ -62,7 +62,10 @@ Add the scripts:
 | `astro dev` | The site alone. Nothing can write content. |
 | `EDITOR=dev astro dev` | The editor at `http://localhost:4321/edit`, saving to your working tree. |
 | `astro build` | The static site, with no editor code. Unchanged by PageStack. |
-| `EDITOR=1 astro build` | The editor as a server build, to deploy on its own. See [Deploy](../deploy/overview.md). |
+| `EDITOR=1 astro build` | The same static site, plus the editor at `/edit` for a server (with an adapter, such as Cloudflare's). The deployed build. See [Deploy](../deploy/overview.md). |
+
+In development the editor keeps its own small store (its signing key, the local form Inbox) in
+`.pagestack/site.json`. Add `.pagestack/` to `.gitignore`: it's never meant for the repo.
 
 ## 3. Give the editor what it needs
 

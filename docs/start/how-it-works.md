@@ -1,38 +1,38 @@
 ---
 title: How it works
-description: The two builds, what happens when someone edits, saves and publishes, and where everything lives.
+description: One build and one deploy, what happens when someone edits, saves and publishes, and where everything lives.
 sidebar:
   order: 3
 ---
 
-## Two builds from one repo
+## One site, one deploy
 
-The same Astro project builds two things.
+The site is built once, with the editor in it (`EDITOR=1 astro build`), and deployed to one place.
 
 ```
-  your repo on GitHub                        the editor  (edit.example.com)
- ┌──────────────────────────┐   reads      ┌───────────────────────────────────┐
- │ src/content/pages/*.json │ ───────────▶ │ your Astro site + PageStack,      │
- │ src/content/posts/*.md   │              │ built with EDITOR=1               │
- │ public/images/…          │ ◀─────────── │ previews use your own components  │
- └────────────┬─────────────┘  one commit  │ passkey sign-in                   │
-              │                 per save   └───────────────────────────────────┘
-              │ your normal deploy (Pages, Netlify, Vercel…)
-              ▼
- ┌──────────────────────────┐
- │ public site: astro build │  static files, no editor code
- └──────────────────────────┘
+  your repo on GitHub                       the site on Cloudflare  (www.example.com)
+ ┌──────────────────────────┐   reads      ┌────────────────────────────────────────┐
+ │ src/content/pages/*.json │ ───────────▶ │ /edit, /api/editor: the editor (Worker) │
+ │ src/content/posts/*.md   │              │   previews use your own components     │
+ │ public/images/…          │ ◀─────────── │   sign in with GitHub or a passkey     │
+ └────────────┬─────────────┘  one commit  │                                        │
+              │                 per save   │ everything else: static files,         │
+              │                            │   no code runs, no editor code         │
+              └──── a push rebuilds ─────▶ └────────────────────────────────────────┘
 ```
 
-- **The public site** is `astro build`, exactly as without PageStack. It's static files. Visitors
-  download no editor code, and there is no server to keep running.
-- **The editor** is `EDITOR=1 astro build`: the same site plus PageStack's routes under `/edit` and
-  `/api/editor`, built for a server. It runs on Cloudflare Workers or any Node host. It reads and
-  writes the repo through the GitHub API, using a token that never leaves the server.
+- **The public site** is the built pages, served as static files. They're the same as a plain
+  `astro build`: visitors download no editor code, and no code runs when they visit.
+- **The editor** is PageStack's routes under `/edit` and `/api/editor`, on the same address. On
+  Cloudflare only those (and the form endpoint) run the Worker. It reads and writes the repo through
+  the GitHub API, with credentials that never leave the server.
 
-The repo is the only place content lives. There is no database. If you stopped using PageStack, your
-pages would still be JSON files and your posts Markdown files, in the places your site already reads
-them from.
+The repo is the only place content lives. The editor also keeps a little of its own (settings,
+passkey sign-ins, form submissions) in a D1 database on Cloudflare, or a file on Node, but never
+content. If you stopped using PageStack, your pages would still be JSON files and your posts
+Markdown files, in the places your site already reads them from.
+
+In development, `EDITOR=dev astro dev` runs the same editor against your working tree.
 
 ## Editing
 
@@ -61,17 +61,16 @@ When someone presses **Save**:
    the person to reload. Nobody overwrites anyone else's work without knowing.
 4. Otherwise the file is written:
    - **Local storage** (development): the JSON file in your working tree. You commit it.
-   - **GitHub storage** (a deployed editor): one commit on the configured branch, with
-     "Edited by" and the person's name in the message. Images uploaded since the last save go in
-     the same commit.
+   - **GitHub storage** (a deployed site): one commit on the configured branch, with "Edited by"
+     and who it was in the message. Images uploaded since the last save go in the same commit.
 
 ## Publishing
 
 With GitHub storage you choose where saves go:
 
-- **Straight to the live branch.** Each save is a commit on the branch your host builds the public
-  site from, so each save starts a build.
-- **To a staging branch, published in one step.** Saves go to `develop` (say), and the public site
+- **Straight to the live branch.** Each save is a commit on the branch the public site is built
+  from, so each save starts a build.
+- **To a staging branch, published in one step.** Saves go to `staging` (say), and the public site
   builds from `main`. A **Publish changes** button lists the saves the live site doesn't have yet
   and puts them all on `main` at once. A dozen edits make one production build.
 - **As pull requests.** Each save opens a branch and a pull request for someone to merge.
@@ -80,19 +79,26 @@ See [GitHub storage, staging and publishing](../deploy/github.md).
 
 ## What the editor can see
 
-The editor build carries a built copy of every page of the site, so **Browse** can show the site as
-visitors see it and editors can click from a page into editing it. Pages stored as JSON, and
-collection items with a [preview layout](../build/item-previews.md), always show the latest saved
-version. Other pages show the copy from when the editor was built, unless they are
-[live list pages](../build/live-routes.md).
+**Browse** shows the site as visitors see it, and editors can click from a page into editing it.
+Pages stored as JSON, and collection items with a [preview layout](../build/item-previews.md), always
+show the latest saved version. [Live list pages](../build/live-routes.md) are rendered from saved
+content too. Other pages show the site as it was last built.
 
-Changes to your code, components and schema reach the editor when it is redeployed. Changes to
-content don't need a redeploy. See [Automation](../deploy/automation.md) for redeploying the editor
-only when code changes.
+Changes to your code, components and schema reach the editor when the site is rebuilt, which on
+Cloudflare happens on every push to the live branch. Changes to content show in the editor at once.
+See [Automation](../deploy/automation.md).
 
 ## Sign-in
 
-The default is passkeys: Touch ID, Face ID, Windows Hello or a security key. The list of people and
-the public keys of their passkeys is a file in the repo (`editor-users.json`). Nothing in it lets
-anyone sign in, and with `EDITOR_DATA_KEY` set, names and emails in it are encrypted. New people join from a single-use invite link. You can use a login proxy such as Cloudflare
-Access instead. See [Sign-in](../deploy/sign-in.md).
+Anyone with write access to the repo can sign in with GitHub. Everyone else gets a single-use invite
+link and signs in with a passkey: Touch ID, Face ID, Windows Hello or a security key. No passwords
+are stored anywhere. The list of passkey people is kept in the editor's own storage, never in the
+repo. You can use a login proxy such as Cloudflare Access instead. See
+[Sign-in](../deploy/sign-in.md).
+
+## Setting up
+
+A new site deployed with the [Deploy to Cloudflare button](../live/deploy-button.md) has nothing
+to configure. Its `/edit` asks you to **Connect GitHub**, which makes a GitHub app for the site in
+your account and installs it on the repo. From then on saves are commits made with that app's
+short-lived tokens. See [Deploy](../deploy/overview.md).

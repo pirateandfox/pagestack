@@ -1,8 +1,8 @@
-// The committed users file (`editor-users.json` by default): who may edit, identified by the
-// public keys of their passkeys. Nothing secret lives here — a public key can't be used to log in.
-// With EDITOR_DATA_KEY set, names, emails and passkey labels are stored encrypted (core/seal.ts);
-// everything here works on the decrypted file.
-// Pure functions; reading/writing goes through the storage adapter (server/webauthn.ts).
+// The people list: who signs in with a passkey, identified by the public keys of their passkeys,
+// and the invites waiting to be used. Kept in the site's own store (server/context.ts), never in
+// the repo. Nothing secret lives here: a public key can't be used to sign in.
+// People who sign in with GitHub aren't listed unless they add a passkey too (id "gh:<number>").
+// Pure functions.
 
 /** Admins manage people and may write raw HTML. Editors do everything else. */
 export type Role = 'admin' | 'editor';
@@ -30,6 +30,8 @@ export interface EditorUser {
   /** Absent means admin, so files from before roles keep working. */
   role?: Role;
   credentials: StoredCredential[];
+  /** A GitHub person's passkeys: their access still depends on the repo. */
+  github?: { id: number; login: string };
 }
 
 /** An invite link made from the Users screen that nobody has used yet. Listed so it can be withdrawn. */
@@ -86,7 +88,7 @@ export function findByCredential(file: UsersFile, credentialId: string): { user:
   return null;
 }
 
-export const findByEmail = (file: UsersFile, email: string) => file.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase()) ?? null;
+export const findByEmail = (file: UsersFile, email: string) => (email.trim() ? file.users.find((u) => !u.github && u.email.toLowerCase() === email.trim().toLowerCase()) ?? null : null);
 
 export const inviteUsed = (file: UsersFile, inviteId: string) => !!file.usedInvites?.includes(inviteId) || file.users.some((u) => u.credentials.some((c) => c.inviteId === inviteId));
 
@@ -110,6 +112,19 @@ export function addCredential(file: UsersFile, who: { name: string; email: strin
     copy.usedInvites = [...(copy.usedInvites ?? []), credential.inviteId].slice(-500);
     dropInvite(copy, credential.inviteId, now.getTime());
   }
+  return { file: copy, user };
+}
+
+/** A passkey for someone already known by id (a GitHub person adding one). Returns a new file. */
+export function addCredentialFor(file: UsersFile, who: { id: string; name: string; email?: string; role?: Role; github?: EditorUser['github'] }, credential: StoredCredential, now = new Date()): { file: UsersFile; user: EditorUser } {
+  if (findByCredential(file, credential.id)) throw new Error('credential already registered');
+  const copy: UsersFile = structuredClone(file);
+  let user = copy.users.find((u) => u.id === who.id);
+  if (!user) {
+    user = { id: who.id, name: who.name, email: (who.email ?? '').toLowerCase(), createdAt: now.toISOString(), ...(who.role ? { role: who.role } : {}), ...(who.github ? { github: who.github } : {}), credentials: [] };
+    copy.users.push(user);
+  }
+  user.credentials.push(credential);
   return { file: copy, user };
 }
 
@@ -168,23 +183,25 @@ export const nameOf = (file: UsersFile, id: string): string | null =>
   file.users.find((u) => u.id === id)?.name ?? file.former?.find((f) => f.id === id)?.name ?? null;
 
 export const roleOf = (user: { role?: Role }): Role => user.role ?? 'admin';
-const admins = (file: UsersFile) => file.users.filter((u) => roleOf(u) === 'admin');
+const admins = (file: UsersFile) => file.users.filter((u) => roleOf(u) === 'admin' && !u.github);
 const LAST_ADMIN = 'The site needs at least one admin.';
 
 /** Throws when this would leave nobody able to manage users. */
-export function setRole(file: UsersFile, userId: string, role: Role): UsersFile {
+export function setRole(file: UsersFile, userId: string, role: Role, githubAdmins = false): UsersFile {
   const copy: UsersFile = structuredClone(file);
   const user = copy.users.find((u) => u.id === userId);
   if (!user) throw new Error('No such user.');
-  if (role !== 'admin' && roleOf(user) === 'admin' && admins(copy).length === 1) throw new Error(LAST_ADMIN);
+  if (user.github) throw new Error('People who sign in with GitHub are admins while they can write to the repository.');
+  if (!githubAdmins && role !== 'admin' && roleOf(user) === 'admin' && admins(copy).length === 1) throw new Error(LAST_ADMIN);
   user.role = role;
   return copy;
 }
 
-export function removeUser(file: UsersFile, userId: string): UsersFile {
+/** `githubAdmins`: the repo's writers can always get in, so removing the last listed admin is fine. */
+export function removeUser(file: UsersFile, userId: string, githubAdmins = false): UsersFile {
   const user = file.users.find((u) => u.id === userId);
   if (!user) throw new Error('No such user.');
-  if (roleOf(user) === 'admin' && admins(file).length === 1) throw new Error(LAST_ADMIN);
+  if (!githubAdmins && !user.github && roleOf(user) === 'admin' && admins(file).length === 1) throw new Error(LAST_ADMIN);
   const used = keepInvites(file, user.credentials);
   const copy: UsersFile = { ...file, users: file.users.filter((u) => u.id !== userId), ...(used ? { usedInvites: used } : {}) };
   remember(copy, [user]);
@@ -193,6 +210,6 @@ export function removeUser(file: UsersFile, userId: string): UsersFile {
 
 /** What the Users screen sees: no public keys. */
 export const publicUsers = (file: UsersFile) => file.users.map((u) => ({
-  id: u.id, name: u.name, email: u.email, role: roleOf(u), createdAt: u.createdAt,
+  id: u.id, name: u.name, email: u.email, role: roleOf(u), createdAt: u.createdAt, github: u.github?.login ?? null,
   passkeys: u.credentials.map((c) => ({ id: c.id, label: c.label ?? null, createdAt: c.createdAt, synced: !!c.backedUp })),
 }));

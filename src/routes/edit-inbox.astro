@@ -1,0 +1,23 @@
+---
+// /edit/inbox — messages sent through the site's forms (admins). Filled by client/inbox.ts.
+import { isAdmin, opts } from '../server/context';
+import Nav from './Nav.astro';
+import Head from './Head.astro';
+import '../client/shell.css';
+export const prerender = false;
+if (!isAdmin(Astro.locals)) return Astro.redirect('/edit');
+---
+<!doctype html>
+<html lang="en">
+  <head><Head title={`${opts.siteName} — inbox`} /></head>
+  <body class="ps-index">
+    <Nav current="inbox" />
+    <main class="ps-index__main" id="ps-inbox-screen">
+      <header class="ps-index__head"><div><h1>Inbox</h1><p class="ps-muted">Everything sent through the site's forms, newest first. Kept even when email isn't set up or fails. <a href="/edit/settings#email">Email settings</a></p></div></header>
+      <ul class="ps-inbox" id="ps-inbox"></ul>
+      <p class="ps-muted" id="ps-inbox-empty" hidden>Nothing yet. Messages from the site's forms will appear here.</p>
+      <button type="button" class="ps-btn" id="ps-inbox-more" hidden>Older messages</button>
+    </main>
+    <script>import '../client/inbox.ts';</script>
+  </body>
+</html>

@@ -22,7 +22,8 @@ export interface GitHubOptions {
    * moves them here. Leave out to have saves go straight to `branch`.
    */
   live?: string;
-  token: string;
+  /** A token, or a function giving a fresh one (the site's GitHub App mints one an hour). */
+  token: string | (() => Promise<string>);
   apiBase?: string;
   /** Injected for tests. */
   fetch?: typeof fetch;
@@ -80,10 +81,11 @@ export class GitHubStorage implements Storage {
     if (!res.ok) throw new Error(`GitHub ${method} ${url} -> ${res.status} ${(await res.text()).slice(0, 300)}`);
     return (res.status === 204 ? null : await res.json()) as T;
   }
-  private raw(method: string, url: string, body?: unknown): Promise<Response> {
+  private async authToken(): Promise<string> { return typeof this.opts.token === 'function' ? this.opts.token() : this.opts.token; }
+  private async raw(method: string, url: string, body?: unknown): Promise<Response> {
     return this.fetchImpl(`${this.api}${url}`, {
       method,
-      headers: { authorization: `Bearer ${this.opts.token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'pagestack', ...(body ? { 'content-type': 'application/json' } : {}) },
+      headers: { authorization: `Bearer ${await this.authToken()}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'pagestack', ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
   }
@@ -225,7 +227,7 @@ export class GitHubStorage implements Storage {
     const query = `query(${['$owner: String!', '$name: String!', ...Object.keys(vars).map((v) => `$${v}: ${type}`)].join(', ')}) { repository(owner: $owner, name: $name) { ${fields} } }`;
     const res = await this.fetchImpl(`${this.api.replace(/\/api\/v3$/, '/api')}/graphql`, { // GitHub Enterprise: beside /api/v3, not under it
       method: 'POST',
-      headers: { authorization: `Bearer ${this.opts.token}`, 'content-type': 'application/json', 'user-agent': 'pagestack' },
+      headers: { authorization: `Bearer ${await this.authToken()}`, 'content-type': 'application/json', 'user-agent': 'pagestack' },
       body: JSON.stringify({ query, variables: { owner, name, ...vars } }),
     });
     if (!res.ok) throw new GraphQLError(`GitHub GraphQL -> ${res.status} ${(await res.text()).slice(0, 300)}`, res.status >= 500);
@@ -294,8 +296,7 @@ export class GitHubStorage implements Storage {
     const removed = deletes.map(safeRelPath);
     const uploads = (await this.waiting()).filter((u) => !removed.includes(u.path));
     if (!all.length && !removed.length && !uploads.length) throw new Error('nothing to commit');
-    const base = await this.req<any>('GET', `${this.repoUrl}/git/ref/heads/${encodeURIComponent(this.branch)}`);
-    const baseSha: string = base.object.sha;
+    const baseSha: string = await this.branchHead();
     const baseCommit = await this.req<any>('GET', `${this.repoUrl}/git/commits/${baseSha}`);
     const now = await this.readFiles(Object.keys(expect ?? {}), baseSha);
     for (const [p, want] of Object.entries(expect ?? {})) if (now[p] !== want) throw new StaleWrite(p);
@@ -324,6 +325,28 @@ export class GitHubStorage implements Storage {
     }
     if (uploads.length) await this.req('DELETE', `${this.repoUrl}/git/refs/heads/${UPLOADS}`, undefined, true).catch(() => { /* an empty next commit is harmless */ });
     return { kind: 'github', files: [...all.map((f) => f.path), ...uploads.map((u) => u.path), ...removed], commit: commit.sha, url: commit.html_url ?? `https://github.com/${this.opts.repo}/commit/${commit.sha}`, branch, pullRequest };
+  }
+
+  /**
+   * The head of the branch saves go to. A new site's repo has only its live branch: the staging
+   * branch is made from it on the first save.
+   */
+  private async branchHead(): Promise<string> {
+    const ref = await this.req<any>('GET', `${this.repoUrl}/git/ref/heads/${encodeURIComponent(this.branch)}`, undefined, true);
+    if (ref) return ref.object.sha;
+    if (!this.opts.live || this.opts.pullRequest) throw new Error(`The branch ${this.branch} does not exist in ${this.opts.repo}.`);
+    await this.ensureBranch();
+    return (await this.req<any>('GET', `${this.repoUrl}/git/ref/heads/${encodeURIComponent(this.branch)}`)).object.sha;
+  }
+
+  /** Makes the staging branch from the live one when it is missing. True when it was made. */
+  async ensureBranch(): Promise<boolean> {
+    if (!this.opts.live || this.branch === this.opts.live) return false;
+    if (await this.req<any>('GET', `${this.repoUrl}/git/ref/heads/${encodeURIComponent(this.branch)}`, undefined, true)) return false;
+    const live = await this.req<any>('GET', `${this.repoUrl}/git/ref/heads/${encodeURIComponent(this.opts.live)}`);
+    const made = await this.raw('POST', `${this.repoUrl}/git/refs`, { ref: `refs/heads/${this.branch}`, sha: live.object.sha });
+    if (!made.ok && made.status !== 422) throw new Error(`GitHub could not create ${this.branch} (${made.status}).`);
+    return made.ok;
   }
 
   /** Saved but not yet live: commits on `branch` that `live` doesn't have. */

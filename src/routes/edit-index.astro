@@ -2,6 +2,8 @@
 // /edit — the Pages screen: every page, with add, duplicate, delete and search.
 import { collections, globals, isAdmin, listPages, opts, publicPath, readPages, readSamples, reservedSlugs, sampleContent, templates } from '../server/context';
 import { sampleState } from '../core/samples';
+import { getSettings } from '../server/state';
+import { SUBSCRIBE_URL } from '../upgrades';
 import Nav from './Nav.astro';
 import '../client/shell.css';
 export const prerender = false;
@@ -24,6 +26,8 @@ const boot = {
   templates: templates.map((t, i) => ({ id: i, label: t.label, description: t.description })),
   samples: { state: sampleNow, list: sampleList },
 };
+const settings = isAdmin(Astro.locals) ? await getSettings() : null;
+const welcome = !!settings && !settings.welcomed && !!settings.setupAt;
 const globalLinks = Object.entries(globals).map(([id, g]) => ({ id, label: g.label, description: g.description }));
 ---
 <!doctype html>
@@ -45,6 +49,22 @@ const globalLinks = Object.entries(globals).map(([id, g]) => ({ id, label: g.lab
         </div>
         <button type="button" id="ps-add-page" class="ps-btn ps-btn--primary">Add page</button>
       </header>
+      {welcome && (
+        <section class="ps-panel ps-welcome" id="ps-welcome" data-subscribe={SUBSCRIBE_URL}>
+          <h2>Your site is connected</h2>
+          <p>Every save is a commit to GitHub, and the site rebuilds by itself. A few things you may want next:</p>
+          <ul>
+            <li><a href="/edit/settings#github">Add a passkey</a> to sign in here without GitHub.</li>
+            <li><a href="/edit/users">Invite people</a> who don't use GitHub. Anyone with write access to the repository can already sign in.</li>
+            <li><a href="/edit/settings#email">Choose how form submissions reach you</a>. Until then they wait in the Inbox.</li>
+          </ul>
+          <label class="ps-choice"><input type="checkbox" id="ps-welcome-optin" /> <span>Email me PageStack news: new versions and important fixes, a few times a year.</span></label>
+          <label>Email <input type="email" id="ps-welcome-email" value={settings?.ownerEmail ?? ''} autocomplete="email" /></label>
+          <p class="ps-muted">Only this address is sent, to pagestack.dev, and only if you tick the box. Nothing about your site. Unsubscribe from any email.</p>
+          <div class="ps-actions"><button type="button" class="ps-btn ps-btn--primary" id="ps-welcome-done">Done</button></div>
+          <p class="ps-status" id="ps-welcome-status" role="status"></p>
+        </section>
+      )}
       {sampleNow !== 'none' && (
         <section class={`ps-samples ps-samples--${sampleNow}`} aria-label="Sample content">
           {sampleNow === 'shown' ? (
@@ -89,6 +109,6 @@ const globalLinks = Object.entries(globals).map(([id, g]) => ({ id, label: g.lab
       <p id="ps-no-match" class="ps-muted" hidden>No pages match.</p>
     </main>
     <script is:inline set:html={`window.__PS_PAGES__ = ${JSON.stringify(boot).replace(/</g, '\\u003c')};`} />
-    <script>import '../client/pages.ts';</script>
+    <script>import '../client/pages.ts'; import '../client/welcome.ts';</script>
   </body>
 </html>

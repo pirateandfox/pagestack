@@ -2,12 +2,14 @@
 // /edit/login — sign in with a passkey. With auth "none" / "none-behind-proxy" there is nothing
 // to do here, so it just links through.
 import { opts, secret } from '../server/context';
+import { githubSignIn, siteRepo } from '../server/state';
 import { readSession, safeNext } from '../core/auth';
 import '../client/shell.css';
 export const prerender = false;
 const next = safeNext(Astro.url.searchParams.get('next'));
 if (opts.auth !== 'passkey') return Astro.redirect(next);
 if (await readSession(Astro.request.headers.get('cookie'), secret())) return Astro.redirect(next);
+const github = await githubSignIn();
 ---
 <!doctype html>
 <html lang="en">
@@ -21,10 +23,16 @@ if (await readSession(Astro.request.headers.get('cookie'), secret())) return Ast
   <body class="ps-index">
     <main class="ps-login" data-ps-auth="login" data-next={next}>
       <h1>{opts.siteName}</h1>
-      <p class="ps-muted">Sign in with the passkey you set up for this site.</p>
-      <button type="button" class="ps-btn ps-btn--primary" id="ps-auth-go">Sign in with passkey</button>
+      {github && (
+        <>
+          <a class="ps-btn ps-btn--primary ps-login__github" href={`/api/editor/auth/github-start?next=${encodeURIComponent(next)}`}>Sign in with GitHub</a>
+          <p class="ps-muted">For anyone who can write to <strong>{siteRepo()}</strong>.</p>
+          <p class="ps-login__or"><span>or</span></p>
+        </>
+      )}
+      <button type="button" class={`ps-btn ${github ? '' : 'ps-btn--primary'}`} id="ps-auth-go">Sign in with a passkey</button>
       <p class="ps-login__error" id="ps-auth-error" hidden></p>
-      <p class="ps-muted ps-login__hint">No passkey yet? Ask an existing editor for an invite link.</p>
+      <p class="ps-muted ps-login__hint">No passkey yet? Ask the site's admin for an invite link.</p>
     </main>
     <script>
       import '../client/auth.ts';

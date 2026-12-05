@@ -2,8 +2,8 @@
 //
 //   page     a page the editor manages, shown through its preview (latest saved version)
 //   item     a collection item, shown through its preview when the site has one
-//   live     a host page in `liveRoutes`, rendered on request from what has been saved
-//   snapshot anything else: the copy built into this editor deployment, which can be older
+//   live     a host page in `liveRoutes`, rendered on request from what has been saved (/edit/live/…)
+//   snapshot anything else: the public site as it is now, which can be older than what is saved
 import { collections, opts, readPage, slugRe, storage } from './context';
 
 export interface Resolved {
@@ -29,6 +29,9 @@ export function normalizePath(input: string | null): string {
 }
 
 export const isEditorPath = (p: string) => p === '/edit' || p.startsWith('/edit/') || p.startsWith('/api/');
+
+/** Where Browse loads a live list page: rendered on request under the editor, never the public URL. */
+export const liveFrame = (p: string) => `/edit/live${trim(p) === '/' ? '' : trim(p)}`;
 
 export function isLiveRoute(pathname: string): boolean {
   const p = trim(pathname.replace(/\/index\.html$/, '/'));
@@ -64,7 +67,7 @@ export async function resolve(rawPath: string | null): Promise<Resolved> {
       const preview = Object.hasOwn(opts.previews ?? {}, item.id);
       return {
         path, kind: preview ? 'item' : isLiveRoute(path) ? 'live' : 'snapshot',
-        frame: preview ? `/edit/preview-item/${item.id}/${item.slug}?view=1` : path,
+        frame: preview ? `/edit/preview-item/${item.id}/${item.slug}?view=1` : isLiveRoute(path) ? liveFrame(path) : path,
         edit: `/edit/collection/${item.id}/${item.slug}`, label: title,
       };
     }
@@ -76,5 +79,5 @@ export async function resolve(rawPath: string | null): Promise<Resolved> {
       if (r) return { path, kind: 'page', frame: `/edit/preview/${slug}?view=1`, edit: `/edit/${slug}`, label: r.page.title };
     }
   }
-  return { path, kind: isLiveRoute(path) ? 'live' : 'snapshot', frame: path, edit: null };
+  return isLiveRoute(path) ? { path, kind: 'live', frame: liveFrame(path), edit: null } : { path, kind: 'snapshot', frame: path, edit: null };
 }

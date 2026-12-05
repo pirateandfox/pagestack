@@ -81,5 +81,16 @@
   "bugs": {
     "url": "https://github.com/pirateandfox/pagestack/issues"
   },
-  "author": "Pirate & Fox LLC (https://pirateandfox.com)"
+  "author": "Pirate & Fox LLC (https://pirateandfox.com)",
+  "pagestack": {
+    "releases": [
+      {
+        "version": "0.1.0-beta.26",
+        "date": "2026-12-05",
+        "summary": "Anyone can set up a site on their own free GitHub and Cloudflare accounts: one Worker, a setup page, sign in with GitHub, forms with an inbox, and updates.",
+        "breaking": true,
+        "migration": "https://github.com/pirateandfox/pagestack/blob/main/CHANGELOG.md#migrating-a-site-from-beta25"
+      }
+    ]
+  }
 }

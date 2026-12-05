@@ -1,0 +1,31 @@
+---
+// /edit/upgrades — what the site's owner can add beyond the website. Ships with each release
+// (src/upgrades.ts), so showing it needs no network.
+import { isAdmin, opts } from '../server/context';
+import { offer } from '../upgrades';
+import Nav from './Nav.astro';
+import Head from './Head.astro';
+import '../client/shell.css';
+export const prerender = false;
+if (!isAdmin(Astro.locals)) return Astro.redirect('/edit');
+---
+<!doctype html>
+<html lang="en">
+  <head><Head title={`${opts.siteName} — upgrades`} /></head>
+  <body class="ps-index">
+    <Nav current="upgrades" />
+    <main class="ps-index__main ps-offer">
+      <p class="ps-muted">{offer.kicker}</p>
+      <h1>{offer.headline}</h1>
+      <p>{offer.intro}</p>
+      <ul class="ps-features">{offer.features.map((f) => <li><strong>{f.title}</strong>{f.text}</li>)}</ul>
+      <section class="ps-panel">
+        <h2>{offer.price.headline}</h2>
+        <p>{offer.price.text}</p>
+        <p class="ps-muted">{offer.price.small}</p>
+        <div class="ps-actions"><a class="ps-btn ps-btn--primary" href={offer.cta.href} target="_blank" rel="noopener">{offer.cta.text}</a></div>
+      </section>
+      <p class="ps-muted">{offer.footnote}</p>
+    </main>
+  </body>
+</html>

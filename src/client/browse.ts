@@ -73,6 +73,7 @@ function framePath(): string | null {
   try {
     const loc = frame.contentWindow!.location;
     if (loc.pathname.startsWith('/edit/preview')) return null; // a preview: `current` already says which page
+    if (loc.pathname === '/edit/live' || loc.pathname.startsWith('/edit/live/')) return loc.pathname.slice('/edit/live'.length) || '/';
     return loc.pathname;
   } catch { return null; }
 }

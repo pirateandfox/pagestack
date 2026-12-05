@@ -1,0 +1,57 @@
+---
+// /edit/setup — the first screen of a new site's editor, before anyone can sign in.
+// On a deployed site: Connect GitHub, which makes the site's own GitHub App and installs it on the
+// site's repository. In `astro dev` with nobody on the list: make the first admin's passkey.
+import { loadUsers, opts } from '../server/context';
+import { githubReady, siteRepo } from '../server/state';
+import Head from './Head.astro';
+import '../client/shell.css';
+export const prerender = false;
+const github = opts.storage === 'github';
+if (opts.auth !== 'passkey') return Astro.redirect('/edit');
+if (github ? await githubReady() : (await loadUsers()).users.length > 0) return Astro.redirect('/edit');
+const repo = siteRepo();
+const dev = opts.command === 'dev';
+---
+<!doctype html>
+<html lang="en">
+  <head><Head title={`Set up the editor — ${opts.siteName}`} /></head>
+  <body class="ps-index">
+    <main class="ps-setup" data-ps-setup={github ? 'github' : 'dev'}>
+      <h1>Set up your site's editor</h1>
+      {github ? (
+        <>
+          <p>Your site is live. One more step and you can edit it here: connect it to <strong>{repo ?? 'its GitHub repository'}</strong>, where its pages are kept. Every save becomes a commit there, and the site rebuilds.</p>
+          <ol class="ps-setup__steps">
+            <li><strong>Create the site's app.</strong> GitHub shows an app called "PageStack …". Click <em>Create GitHub App</em>. It belongs to you and works only for this site.</li>
+            <li><strong>Install it.</strong> Choose <em>Only select repositories</em> and pick <strong>{repo}</strong>, then <em>Install</em>.</li>
+            <li><strong>Authorize.</strong> If GitHub asks, click <em>Authorize</em>. You're then signed in here as the site's admin.</li>
+          </ol>
+          <button type="button" class="ps-btn ps-btn--primary ps-setup__go" id="ps-setup-go" disabled={!repo}>Connect GitHub</button>
+          {!repo && <p class="ps-login__error">The editor can't tell which repository this site is in. Set <code>github.repo</code> in the PageStack options and deploy again.</p>}
+          <p class="ps-login__error" id="ps-setup-error" hidden></p>
+          <details class="ps-setup__more">
+            <summary>What this does, and what is kept where</summary>
+            <ul>
+              <li>Only someone who administers <strong>{repo}</strong> on GitHub can finish this. Installing the app anywhere else does nothing for this site.</li>
+              <li>The app may read and write this repository's files and pull requests, and run its update workflow. It doesn't see your other repositories.</li>
+              <li>Its key is kept in this site's own Cloudflare database, never in the repository. Nothing is sent to PageStack.</li>
+              <li>Afterwards, anyone with write access to {repo} can sign in with GitHub. Others get an invite link and a passkey; they don't need GitHub.</li>
+            </ul>
+          </details>
+        </>
+      ) : dev ? (
+        <>
+          <p>Nobody can sign in to this editor yet. Make the first admin's passkey on this computer.</p>
+          <label class="ps-login__label">Your name <input type="text" id="ps-setup-name" autocomplete="name" /></label>
+          <label class="ps-login__label">Email <input type="email" id="ps-setup-email" autocomplete="email" /></label>
+          <button type="button" class="ps-btn ps-btn--primary" id="ps-setup-dev">Continue</button>
+          <p class="ps-login__error" id="ps-setup-error" hidden></p>
+        </>
+      ) : (
+        <p>Nobody can sign in to this editor yet. If the server has <code>EDITOR_SECRET</code> set, make the first invite there with <code>npx pagestack-invite</code> (see the docs, Command line). Otherwise use GitHub storage, and this page connects GitHub instead.</p>
+      )}
+    </main>
+    <script>import '../client/setup.ts';</script>
+  </body>
+</html>

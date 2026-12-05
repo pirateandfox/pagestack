@@ -10,38 +10,66 @@ import node from '@astrojs/node';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+/** Paths that run the site's Worker. Everything else is a static file: free, and no code runs. */
+export const WORKER_PATHS = ['/edit', '/edit/*', '/api/editor/*', '/api/pagestack/*'];
 
 /**
- * The editor's copy of the site serves its built pages as static files, on the editor's origin,
- * where the editor API and the session cookie live. The platform answers those before any of our
- * code runs, so the rules the middleware puts on everything else go in the static headers file
- * (Cloudflare `_headers`): the site's own scripts only, no inline event handlers, framed only here.
+ * Cloudflare serves the built site as static assets. Only the editor and the form endpoint run the
+ * Worker: a public page never does, so visitors never count against the free plan's requests and
+ * never wait for code. A host's own `run_worker_first` patterns are kept alongside ours.
  */
-function writeEditorHeaders(clientDir, previewScripts) {
-  if (!fs.existsSync(clientDir)) return;
-  const file = path.join(clientDir, '_headers');
-  const scripts = previewScripts === 'all' ? "script-src-attr 'none'" : "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; script-src-attr 'none'";
-  const block = `\n# pagestack: built pages served by the editor\n/*\n  Content-Security-Policy: ${scripts}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'\n  X-Frame-Options: SAMEORIGIN\n  X-Robots-Tag: noindex\n`;
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  if (!existing.includes('# pagestack: built pages served by the editor')) fs.writeFileSync(file, existing + block);
+export function workerFirst(current) {
+  if (current === true) return { value: true, warn: 'wrangler assets.run_worker_first is true: every page view runs the Worker and counts against the free plan. PageStack only needs ' + WORKER_PATHS.join(', ') + '.' };
+  const own = Array.isArray(current) ? current.filter((p) => p !== '/*' && p !== '!/_astro/*') : [];
+  return { value: [...new Set([...WORKER_PATHS, ...own])] };
 }
 
-/**
- * Cloudflare serves files in the assets directory before the Worker runs, which would put every
- * built site page on the editor's domain with no sign-in. Send everything but hashed build assets
- * through the Worker (src/worker.ts decides). Leaves a host's own `run_worker_first` alone.
- */
 function routeThroughWorker(serverDir, logger) {
   const file = path.join(serverDir, 'wrangler.json');
   if (!fs.existsSync(file)) return;
   const conf = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!conf.assets) return;
-  if (conf.assets.run_worker_first === undefined) {
-    conf.assets.run_worker_first = ['/*', '!/_astro/*'];
-    fs.writeFileSync(file, JSON.stringify(conf));
-  } else if (conf.assets.run_worker_first === false) {
-    logger?.warn('wrangler assets.run_worker_first is false: built site pages on the editor are served without sign-in.');
+  const { value, warn } = workerFirst(conf.assets.run_worker_first);
+  if (warn) logger?.warn(warn);
+  conf.assets.run_worker_first = value;
+  fs.writeFileSync(file, JSON.stringify(conf));
+  if (!(conf.d1_databases ?? []).some((d) => d.binding === 'PAGESTACK_DB')) {
+    logger?.warn('No D1 database bound as PAGESTACK_DB: the editor keeps its settings and sign-ins there. Add one to wrangler.jsonc (see docs/deploy/cloudflare.md).');
   }
+}
+
+const NOINDEX_MARK = '# pagestack: keep workers.dev addresses out of search results';
+/** The site's workers.dev address (and its Preview addresses) say noindex; the site's own domain doesn't. */
+export function writeNoindexHeaders(clientDir) {
+  if (!fs.existsSync(clientDir)) return;
+  const file = path.join(clientDir, '_headers');
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  if (existing.includes(NOINDEX_MARK)) return;
+  fs.writeFileSync(file, existing + `${existing && !existing.endsWith('\n') ? '\n' : ''}\n${NOINDEX_MARK}\nhttps://:worker.:account.workers.dev/*\n  X-Robots-Tag: noindex\n`);
+}
+
+/** owner/name of the repo this build was checked out from, or null. Never a URL with a token. */
+export function repoFromRemote(remote) {
+  const m = /github\.com[:/]+([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(String(remote ?? '').trim());
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+function detectRepo(root) {
+  try {
+    const remote = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return repoFromRemote(remote);
+  } catch { return null; }
+}
+
+/** A thin page that renders a host page on request, for Browse's live list pages. */
+function liveWrapper(dir, route, component) {
+  fs.mkdirSync(dir, { recursive: true });
+  const name = (route.replace(/^\/|\/$/g, '').replace(/[^a-z0-9]+/gi, '-') || 'index') + '.astro';
+  const file = path.join(dir, name);
+  const body = `---\n// Generated by PageStack: ${route} rendered on request from saved content, for the editor's Browse.\nimport Page from ${JSON.stringify(component)};\nexport const prerender = false;\n---\n<Page />\n`;
+  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== body) fs.writeFileSync(file, body);
+  return file;
 }
 
 const VIRTUAL = 'virtual:pagestack/site';
@@ -62,15 +90,14 @@ const route = (file) => new URL(`./src/routes/${file}`, import.meta.url);
  * @property {string} [imagesDir='public/images']     Browsable image library root.
  * @property {string} [uploadsDir='public/images/uploads']  Where uploads are written.
  * @property {string} [publicDir='public']            Prefix stripped to turn file paths into URLs.
- * @property {string} [usersFile='editor-users.json'] Passkey users (public keys only).
  * @property {'none'|'passkey'|'none-behind-proxy'} [auth='passkey']
  * @property {'local'|'github'} [storage]  Defaults: local in dev, github in a build.
- * @property {{repo: string, branch?: string, pullRequest?: boolean, live?: string, stagingUrl?: string}} [github]
- *   `branch` is where saves go. With `live` (the branch the public site builds from), saves stay on
+ * @property {{repo?: string, branch?: string, pullRequest?: boolean, live?: string, stagingUrl?: string}} [github]
+ *   `repo` defaults to the repository the build was checked out from. `branch` is where saves go. With `live` (the branch the public site builds from), saves stay on
  *   `branch` as staging and a Go live button puts them on `live` in one step; `stagingUrl` links to
  *   a preview of the staging branch. `pullRequest` opens a PR per save instead.
- * @property {string[]} [liveRoutes]  Site paths ('/', '/blog') rendered on request in the editor's build, from saved
- *                        content, so list pages show new posts without a redeploy. Read collections with liveEntries.
+ * @property {string[]} [liveRoutes]  Site paths ('/', '/blog') that Browse renders on request from saved content
+ *                        (at /edit/live/<path>), so list pages show new posts before they go live. Read collections with liveEntries.
  * @property {'site'|'all'} [previewScripts='site']  Scripts in the block editor's preview: 'site' runs the site's own and blocks other origins (analytics, captchas, widgets); 'all' allows everything.
  * @property {boolean} [enabled]  Default: EDITOR=dev or EDITOR=1 (exact values: $EDITOR is also the shell's text editor). Off otherwise, in dev too.
  * @property {string} [siteName]  Shown in the editor chrome.
@@ -84,11 +111,14 @@ const route = (file) => new URL(`./src/routes/${file}`, import.meta.url);
  * @property {string} [clientIpHeader]  Header holding the client IP behind a proxy, for login rate limits (e.g. cf-connecting-ip).
  * @property {string} [patternsFile='src/content/pagestack-patterns.json']  Where saved patterns are kept.
  *
- * Runtime environment (never in the repo):
- *   EDITOR_SECRET        >= 16 chars; signs sessions, WebAuthn challenges and invite links.
+ * Runtime environment (all optional on Cloudflare, where setup creates what it needs):
+ *   PAGESTACK_DB         Cloudflare D1 binding: the site's store (settings, sign-ins, form submissions).
+ *   EDITOR_SECRET        >= 16 chars; signs sessions, WebAuthn challenges and invite links. Made and
+ *                        kept in the site store when not set.
  *   EDITOR_ORIGIN        Public origin (https://example.com) when the server sits behind a proxy
  *                        that rewrites Host — passkeys are bound to the origin the browser sees.
- *   GITHUB_TOKEN         Fine-grained token with contents (+ pull requests) on the repo, github storage only.
+ *   GITHUB_TOKEN         Fine-grained token with contents (+ pull requests) on the repo, for sites
+ *                        deployed by hand; otherwise the site's own GitHub App is used.
  */
 
 /** Top-level URLs taken by the host's own route files (dynamic ones can't be known here). */
@@ -116,8 +146,6 @@ export default function sectionEditor(userOptions) {
   // integration hook to it (an integration added via updateConfig() doesn't get to call
   // setAdapter() in time, so we proxy its hooks instead).
   let adapter = null;
-  // Set in astro:config:setup when the editor is on: page files to render on request (liveRoutes).
-  let liveComponents = null;
   // Set when building the editor: the site's built pages it serves need the editor's script rules.
   let editorBuild = null;
   const forward = (hook) => async (params) => { if (adapter?.hooks?.[hook]) await adapter.hooks[hook](params); };
@@ -137,13 +165,10 @@ export default function sectionEditor(userOptions) {
       'astro:build:done': async (params) => {
         await forwarded['astro:build:done'](params);
         const dir = editorBuild?.dirs?.map((u) => fileURLToPath(u)).find((d) => fs.existsSync(d));
-        if (dir) writeEditorHeaders(dir, editorBuild.previewScripts);
-        if (editorBuild?.cloudflare && editorBuild.server) routeThroughWorker(fileURLToPath(editorBuild.server), editorBuild.logger);
-      },
-      // List pages named in `liveRoutes` render on request on the editor's server, reading what
-      // has been saved. Only in the editor build: the public build never gets here.
-      'astro:route:setup': ({ route }) => {
-        if (liveComponents?.has(route.component.replace(/\\/g, '/'))) route.prerender = false;
+        if (editorBuild?.cloudflare) {
+          if (dir) writeNoindexHeaders(dir);
+          if (editorBuild.server) routeThroughWorker(fileURLToPath(editorBuild.server), editorBuild.logger);
+        }
       },
       'astro:config:setup': async (params) => {
         const { config, command, injectRoute, updateConfig, addMiddleware, logger } = params;
@@ -157,7 +182,6 @@ export default function sectionEditor(userOptions) {
           imagesDir: 'public/images',
           uploadsDir: 'public/images/uploads',
           publicDir: 'public',
-          usersFile: 'editor-users.json',
           auth: 'passkey',
           storage: isBuild ? 'github' : 'local',
           siteName: 'Site editor',
@@ -171,8 +195,10 @@ export default function sectionEditor(userOptions) {
         if (isBuild && options.auth === 'none') {
           throw new Error('pagestack: auth: "none" is only allowed in `astro dev`. Use "passkey" or "none-behind-proxy" for a build.');
         }
-        if (options.storage === 'github' && !options.github?.repo) {
-          throw new Error('pagestack: storage "github" needs github.repo ("owner/name")');
+        const root = fileURLToPath(config.root);
+        const detectedRepo = options.github?.repo ? null : detectRepo(root);
+        if (options.storage === 'github' && !options.github?.repo && !detectedRepo) {
+          throw new Error('pagestack: storage "github" needs github.repo ("owner/name"); it could not be read from the git remote either.');
         }
         if (options.github?.live && options.github.live === (options.github.branch ?? 'main')) {
           throw new Error('pagestack: github.live must differ from github.branch (saves go to branch, Go live moves them to live)');
@@ -180,15 +206,19 @@ export default function sectionEditor(userOptions) {
         if (options.github?.live && options.github.pullRequest) {
           throw new Error('pagestack: use github.live or github.pullRequest, not both');
         }
-        const root = fileURLToPath(config.root);
-        const pagesRel = path.relative(root, path.join(fileURLToPath(config.srcDir), 'pages')).replace(/\\/g, '/');
-        liveComponents = new Set((options.liveRoutes ?? []).flatMap((r) => {
+        // Browse shows list pages from saved content at /edit/live/<path>; the public page stays static.
+        const pagesAbs = path.join(fileURLToPath(config.srcDir), 'pages');
+        const liveDir = path.join(fileURLToPath(config.cacheDir), 'pagestack-live');
+        const liveRoutes = (options.liveRoutes ?? []).flatMap((r) => {
           const base = r.replace(/^\/|\/$/g, '');
-          return base ? [`${pagesRel}/${base}.astro`, `${pagesRel}/${base}/index.astro`] : [`${pagesRel}/index.astro`];
-        }));
+          const component = [base ? `${base}.astro` : 'index.astro', base ? `${base}/index.astro` : null].filter(Boolean).map((f) => path.join(pagesAbs, f)).find((f) => fs.existsSync(f));
+          // No file of its own: a block page (shown from saved content anyway) or a dynamic route.
+          if (!component) return [];
+          return [{ pattern: base ? `/edit/live/${base}` : '/edit/live', entrypoint: liveWrapper(liveDir, r, component) }];
+        });
         const abs = (p) => path.isAbsolute(p) ? p : path.resolve(root, p);
         const reservedSlugs = [...new Set([...(options.reservedSlugs ?? []), ...staticRoutes(fileURLToPath(config.srcDir))])];
-        const serial = { ...options, builtAt: Date.now(), reservedSlugs, root, renderer: options.renderer ? abs(options.renderer) : null, previews: Object.fromEntries(Object.entries(options.previews ?? {}).map(([k, v]) => [k, abs(v)])), sections: abs(options.sections), command };
+        const serial = { ...options, builtAt: Date.now(), reservedSlugs, root, detectedRepo, renderer: options.renderer ? abs(options.renderer) : null, previews: Object.fromEntries(Object.entries(options.previews ?? {}).map(([k, v]) => [k, abs(v)])), sections: abs(options.sections), command };
 
         updateConfig({
           vite: {
@@ -268,6 +298,11 @@ export default function sectionEditor(userOptions) {
         injectRoute({ pattern: '/edit/site', entrypoint: route('edit-site.astro'), prerender: false });
         injectRoute({ pattern: '/edit/media', entrypoint: route('edit-media.astro'), prerender: false });
         injectRoute({ pattern: '/edit/users', entrypoint: route('edit-users.astro'), prerender: false });
+        injectRoute({ pattern: '/edit/setup', entrypoint: route('edit-setup.astro'), prerender: false });
+        injectRoute({ pattern: '/edit/settings', entrypoint: route('edit-settings.astro'), prerender: false });
+        injectRoute({ pattern: '/edit/inbox', entrypoint: route('edit-inbox.astro'), prerender: false });
+        injectRoute({ pattern: '/edit/upgrades', entrypoint: route('edit-upgrades.astro'), prerender: false });
+        for (const r of liveRoutes) injectRoute({ ...r, prerender: false });
         injectRoute({ pattern: '/edit/[...slug]', entrypoint: route('edit-page.astro'), prerender: false });
         injectRoute({ pattern: '/api/editor/pages', entrypoint: route('api/pages.ts'), prerender: false });
         injectRoute({ pattern: '/api/editor/page/[...slug]', entrypoint: route('api/page.ts'), prerender: false });
@@ -280,6 +315,12 @@ export default function sectionEditor(userOptions) {
         injectRoute({ pattern: '/api/editor/live', entrypoint: route('api/live.ts'), prerender: false });
         injectRoute({ pattern: '/api/editor/samples', entrypoint: route('api/samples.ts'), prerender: false });
         injectRoute({ pattern: '/api/editor/auth/[action]', entrypoint: route('api/auth.ts'), prerender: false });
+        injectRoute({ pattern: '/api/editor/setup/[action]', entrypoint: route('api/setup.ts'), prerender: false });
+        injectRoute({ pattern: '/api/editor/settings', entrypoint: route('api/settings.ts'), prerender: false });
+        injectRoute({ pattern: '/api/editor/inbox', entrypoint: route('api/inbox.ts'), prerender: false });
+        injectRoute({ pattern: '/api/editor/updates', entrypoint: route('api/updates.ts'), prerender: false });
+        // The site's forms post here (public; Turnstile-checked, saved, then emailed).
+        injectRoute({ pattern: '/api/pagestack/form', entrypoint: route('api/form.ts'), prerender: false });
         // Uploads saved after this editor was built aren't static files in it; serve them from the repo.
         const uploadsUrl = options.storage === 'github' && uploadsUrlPrefix(options.uploadsDir, options.publicDir);
         if (uploadsUrl) injectRoute({ pattern: `${uploadsUrl}/[...path]`, entrypoint: route('uploaded.ts'), prerender: false });

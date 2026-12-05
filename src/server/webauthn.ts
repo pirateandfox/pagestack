@@ -1,11 +1,11 @@
 // Passkey (WebAuthn) flows on top of @simplewebauthn/server. Stateless: the challenge travels
 // to the browser inside a signed token and comes back with the authenticator's response; the only
-// server-side state is the committed users file (public keys) read/written through storage.
+// server-side state is the people list (public keys) in the site store.
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { cachedUsers, loadUsers, named, opts, secret, updateUsers } from './context';
 import { b64url, createChallengeToken, createSession, readChallengeToken, readInvite, unb64url, type InvitePayload } from '../core/auth';
-import { addCredential, findByCredential, findByEmail, inviteUsed, type EditorUser, type StoredCredential } from '../core/users';
+import { addCredential, addCredentialFor, findByCredential, findByEmail, inviteUsed, type EditorUser, type StoredCredential } from '../core/users';
 
 /**
  * Relying-party identity. WebAuthn binds credentials to the origin the browser sees, so behind a
@@ -95,5 +95,35 @@ export async function registerVerify(url: URL, token: string, response: Registra
   } finally { claimed.delete(invite.id); }
 }
 const claimed = new Set<string>();
+
+/** Someone signed in with GitHub adds a passkey, to skip GitHub next time (on this address). */
+export interface SelfEnroll { id: string; name: string; email?: string; github?: { id: number; login: string } }
+export async function selfRegisterOptions(url: URL, who: SelfEnroll) {
+  const { rpID, rpName } = relyingParty(url);
+  const existing = (await loadUsers()).users.find((u) => u.id === who.id);
+  const options = await generateRegistrationOptions({
+    rpName, rpID, userName: who.email || who.name, userDisplayName: who.name,
+    userID: new TextEncoder().encode(who.id), attestationType: 'none',
+    excludeCredentials: existing?.credentials.map((c) => ({ id: c.id, transports: c.transports as any })) ?? [],
+    authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+  });
+  return { options, token: await createChallengeToken(options.challenge, 'register', secret()) };
+}
+export async function selfRegisterVerify(url: URL, who: SelfEnroll, token: string, response: RegistrationResponseJSON, label?: string) {
+  const { origin, rpID } = relyingParty(url);
+  const ch = await readChallengeToken(token, secret());
+  if (!ch || ch.purpose !== 'register' || ch.invite) throw new AuthError('That took too long. Try again.');
+  const result = await verifyRegistrationResponse({ response, expectedChallenge: ch.challenge, expectedOrigin: origin, expectedRPID: rpID });
+  if (!result.verified) throw new AuthError('Passkey registration failed.');
+  const info = result.registrationInfo;
+  const credential: StoredCredential = {
+    id: info.credential.id, publicKey: b64url(info.credential.publicKey), counter: info.credential.counter,
+    transports: info.credential.transports, deviceType: info.credentialDeviceType, backedUp: info.credentialBackedUp,
+    createdAt: new Date().toISOString(), label: label?.slice(0, 60) || undefined,
+  };
+  let user!: EditorUser;
+  await updateUsers((f) => { const added = addCredentialFor(f, { ...who, role: 'admin' }, credential); user = added.user; return added.file; });
+  return { user, session: await createSession({ id: user.id, name: user.github?.login ?? user.name }, secret(), credential.id) };
+}
 
 export class AuthError extends Error { status = 400; }

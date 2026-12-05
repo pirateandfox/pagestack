@@ -5,9 +5,12 @@ import { liveEntries } from '../live.mjs';
 // getStaticPaths, where they would blank every post page.
 const opts = vi.hoisted(() => ({ auth: 'none', storage: 'local', command: 'dev', secretEnv: 'X', liveRoutes: ['/journal'] }));
 vi.mock('astro:middleware', () => ({ defineMiddleware: (fn: unknown) => fn }));
+vi.mock('virtual:pagestack/site', () => ({ options: opts, site: {} }));
+vi.mock('../src/server/state', () => ({ siteStore: () => ({}), loadSecrets: async () => {}, getSettings: async () => ({}), githubReady: async () => true, githubCanEdit: async () => true }));
 vi.mock('../src/server/context', () => ({
   opts,
   collections: { posts: { label: 'Posts', dir: 'posts', fields: {} } },
+  loadUsers: async () => ({ users: [{ id: 'u' }] }),
   storage: () => ({ readDir: async () => [{ name: 'a.md', content: '---\ntitle: Stored\n---\n' }] }),
 }));
 const { onRequest } = await import('../src/server/middleware');
@@ -29,11 +32,11 @@ beforeEach(() => { delete (globalThis as any).__PS_LIVE__; delete (globalThis as
 
 describe('where stored entries show', () => {
   it('on live pages, the editor and its previews', async () => {
-    for (const p of ['/journal', '/journal/', '/edit', '/edit/preview/index', '/edit/preview-item/posts/a']) expect(await during(p), p).toEqual(['Stored']);
+    for (const p of ['/edit/live/journal', '/edit/live/journal/', '/edit', '/edit/preview/index', '/edit/preview-item/posts/a']) expect(await during(p), p).toEqual(['Stored']);
   });
 
   it('nowhere else, whatever was opened first', async () => {
-    for (const first of ['/journal/', '/edit', '/edit/preview/index']) {
+    for (const first of ['/edit/live/journal/', '/edit', '/edit/preview/index']) {
       await during(first);
       expect(await titles(), 'getStaticPaths, before any page renders').toBeNull();
       expect(await during('/journal/a/', { isPrerendered: true })).toBeNull();
@@ -42,7 +45,7 @@ describe('where stored entries show', () => {
   });
 
   it('not in another request running at the same time', async () => {
-    const [live, other, still] = await Promise.all([during('/journal/'), during('/journal/a/', { isPrerendered: true }), during('/edit')]);
+    const [live, other, still] = await Promise.all([during('/edit/live/journal/'), during('/journal/a/', { isPrerendered: true }), during('/edit')]);
     expect([live, other, still]).toEqual([['Stored'], null, ['Stored']]);
   });
 
@@ -57,10 +60,10 @@ describe('where stored entries show', () => {
   });
 
   it('after a dev restart loads this code again', async () => {
-    await during('/journal/');
+    await during('/edit/live/journal/');
     vi.resetModules();
     const again = await import('../src/server/live');
     expect(await again.withLive(titles)).toEqual(['Stored']);
-    expect(await during('/journal/')).toEqual(['Stored']);
+    expect(await during('/edit/live/journal/')).toEqual(['Stored']);
   });
 });
