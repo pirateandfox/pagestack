@@ -85,6 +85,12 @@
   "pagestack": {
     "releases": [
       {
+        "version": "0.1.0-beta.30",
+        "date": "2026-12-05",
+        "summary": "Setup makes the site's GitHub App in the organisation when the repo belongs to one, even when GitHub doesn't answer the editor.",
+        "breaking": false
+      },
+      {
         "version": "0.1.0-beta.29",
         "date": "2026-12-05",
         "summary": "The bell stops offering a version once it is installed, and Check now under Updates asks npm straight away.",

@@ -10,8 +10,18 @@ document.getElementById('ps-setup-go')?.addEventListener('click', async (e) => {
     const res = await fetch('/api/editor/setup/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return fail(data.error || `Setup could not start (${res.status}).`, btn);
+    let action: string = data.action;
+    // The server couldn't ask GitHub whether the repo belongs to an organisation (GitHub limits
+    // unsigned requests from shared addresses). Ask from here: an App for an organisation's repo
+    // has to be made in that organisation.
+    if (data.ownerKnown === false && data.owner) {
+      const who = await fetch(`https://api.github.com/users/${encodeURIComponent(data.owner)}`, { headers: { accept: 'application/vnd.github+json' } }).catch(() => null);
+      const kind = who?.ok ? (await who.json().catch(() => ({}))).type : undefined;
+      if (kind === 'Organization') action = data.orgAction;
+      else if (kind !== 'User') return fail(`GitHub didn't say whether ${data.owner} is an organisation. Wait a minute and try again.`, btn);
+    }
     const form = document.createElement('form');
-    form.method = 'post'; form.action = data.action;
+    form.method = 'post'; form.action = action;
     const field = document.createElement('input');
     field.type = 'hidden'; field.name = 'manifest'; field.value = data.manifest;
     form.append(field); document.body.append(form); form.submit();

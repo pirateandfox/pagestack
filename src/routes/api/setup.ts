@@ -23,13 +23,16 @@ const HOUR = 3600;
 
 interface SetupState { kind: 'setup'; id: string }
 
-/** The repo's owner is an organisation: the App is then made there, so the whole team can use it. */
-async function orgOwner(repo: string): Promise<string | null> {
-  const owner = repo.split('/')[0];
+/**
+ * Whether the repo's owner is an organisation: the App is then made there, so the whole team can use
+ * it. `null` when GitHub didn't answer: it limits unsigned requests per address, and a Worker shares
+ * its address with other sites. The setup page then asks GitHub itself, from the person's browser.
+ */
+async function ownerIsOrg(owner: string): Promise<boolean | null> {
   try {
     const res = await fetch(`https://api.github.com/users/${encodeURIComponent(owner)}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'pagestack' } });
     if (!res.ok) return null;
-    return (await res.json() as { type?: string }).type === 'Organization' ? owner : null;
+    return (await res.json() as { type?: string }).type === 'Organization';
   } catch { return null; }
 }
 
@@ -56,8 +59,11 @@ export const ALL: APIRoute = async ({ params, request, url }) => {
     if (request.method !== 'POST') return bad('method not allowed', 405);
     const id = randomChallenge(12);
     const state = await sign<SetupState>({ kind: 'setup', id }, secret(), HOUR);
-    const org = await orgOwner(repo);
-    return json({ action: manifestUrl(org, state), manifest: JSON.stringify(manifest(origin, repo)), repo, org },
+    const owner = repo.split('/')[0];
+    const isOrg = await ownerIsOrg(owner);
+    // When the owner's kind is unknown the page checks it and picks between the two addresses.
+    return json({ action: manifestUrl(isOrg ? owner : null, state), orgAction: manifestUrl(owner, state), owner, ownerKnown: isOrg !== null,
+      manifest: JSON.stringify(manifest(origin, repo)), repo, org: isOrg ? owner : null },
       200, { 'set-cookie': cookieHeader(SETUP_COOKIE, id, HOUR, secure) });
   }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-beta.30 — 2026-12-05
+
+- **Setup makes the App in the right place for an organisation's repo.** The editor asks GitHub whether the repo's owner is an organisation, and makes the site's App there if so. From Cloudflare that question often went unanswered (GitHub limits unsigned requests per address, and Workers share addresses), and setup then quietly made the App in your personal account, where it can't be installed on the organisation's repo. Now the setup page asks GitHub from your browser when the editor couldn't, and stops with a message if neither gets an answer.
+- The update workflow runs the site's tests only if it has any (`npm test --if-present`).
+
 ## 0.1.0-beta.29 — 2026-12-05
 
 - **After an update, the bell stops offering the version you just installed.** Its saved answer is tied to the version the editor runs, so a rebuilt editor asks again.
