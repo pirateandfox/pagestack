@@ -85,6 +85,12 @@
   "pagestack": {
     "releases": [
       {
+        "version": "0.1.0-beta.28",
+        "date": "2026-12-05",
+        "summary": "One Settings area with a list down the left (Site, People, Editor), and Users lists the people who sign in with GitHub.",
+        "breaking": false
+      },
+      {
         "version": "0.1.0-beta.27",
         "date": "2026-12-05",
         "summary": "A tidier top bar: content on the left; the bell (with the inbox), a settings gear and your avatar on the right.",

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-beta.28 — unreleased
+## 0.1.0-beta.28 — 2026-12-05
 
 - **One Settings area.** The gear opens it, with a list down the left in three groups: **Site** (the site's own settings, such as Site details and Theme), **People** (Users) and **Editor** (Form email, Spam protection, Editing address, GitHub, Updates). The Editor links jump within the page, and the list marks the section you're reading. On a narrow screen the list sits above the content.
 - **Users lists the people who sign in with GitHub**: everyone with write access to the repository, read from GitHub each time, with you marked. They're still managed on GitHub; passkey people and invites are listed below them.
