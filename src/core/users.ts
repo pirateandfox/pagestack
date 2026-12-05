@@ -1,5 +1,7 @@
 // The committed users file (`editor-users.json` by default): who may edit, identified by the
 // public keys of their passkeys. Nothing secret lives here — a public key can't be used to log in.
+// With EDITOR_DATA_KEY set, names, emails and passkey labels are stored encrypted (core/seal.ts);
+// everything here works on the decrypted file.
 // Pure functions; reading/writing goes through the storage adapter (server/webauthn.ts).
 
 /** Admins manage people and may write raw HTML. Editors do everything else. */
@@ -49,7 +51,12 @@ export interface UsersFile {
   usedInvites?: string[];
   /** Invites waiting to be used. Links made with the command-line tool aren't listed. */
   invites?: PendingInvite[];
+  /** People who have been removed, so the change history can still name them. */
+  former?: FormerUser[];
 }
+
+/** Someone who no longer has access. Commit messages name editors by id once names are encrypted. */
+export interface FormerUser { id: string; name: string }
 
 export const emptyUsers = (): UsersFile => ({ version: 1, users: [] });
 
@@ -65,6 +72,7 @@ export function parseUsers(raw: string | null | undefined): UsersFile {
     version: 1, users: data.users,
     ...(Array.isArray(data.usedInvites) ? { usedInvites: data.usedInvites.filter((x: unknown) => typeof x === 'string') } : {}),
     ...(invites?.length ? { invites } : {}),
+    ...(Array.isArray(data.former) ? { former: data.former.filter((f: any) => f && typeof f.id === 'string' && typeof f.name === 'string') } : {}),
   };
 }
 
@@ -143,9 +151,21 @@ export function removeCredential(file: UsersFile, credentialId: string): UsersFi
   const used = keepInvites(file, file.users.flatMap((u) => u.credentials.filter((c) => c.id === credentialId)));
   if (used) copy.usedInvites = used;
   for (const u of copy.users) u.credentials = u.credentials.filter((c) => c.id !== credentialId);
+  remember(copy, copy.users.filter((u) => !u.credentials.length));
   copy.users = copy.users.filter((u) => u.credentials.length);
   return copy;
 }
+
+/** Keeps the names of people being removed, for the change history. Mutates `file`. */
+function remember(file: UsersFile, gone: EditorUser[]) {
+  if (!gone.length) return;
+  const ids = new Set(gone.map((u) => u.id));
+  file.former = [...(file.former ?? []).filter((f) => !ids.has(f.id)), ...gone.map((u) => ({ id: u.id, name: u.name }))].slice(-500);
+}
+
+/** The name for an id in a commit message: someone with access, or someone who had it. */
+export const nameOf = (file: UsersFile, id: string): string | null =>
+  file.users.find((u) => u.id === id)?.name ?? file.former?.find((f) => f.id === id)?.name ?? null;
 
 export const roleOf = (user: { role?: Role }): Role => user.role ?? 'admin';
 const admins = (file: UsersFile) => file.users.filter((u) => roleOf(u) === 'admin');
@@ -166,7 +186,9 @@ export function removeUser(file: UsersFile, userId: string): UsersFile {
   if (!user) throw new Error('No such user.');
   if (roleOf(user) === 'admin' && admins(file).length === 1) throw new Error(LAST_ADMIN);
   const used = keepInvites(file, user.credentials);
-  return { ...file, users: file.users.filter((u) => u.id !== userId), ...(used ? { usedInvites: used } : {}) };
+  const copy: UsersFile = { ...file, users: file.users.filter((u) => u.id !== userId), ...(used ? { usedInvites: used } : {}) };
+  remember(copy, [user]);
+  return copy;
 }
 
 /** What the Users screen sees: no public keys. */

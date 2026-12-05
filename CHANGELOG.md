@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-beta.25 — 2026-12-04
+
+- **Names and emails can be kept out of a public repo.** Set a new secret, `EDITOR_DATA_KEY` (32+ random characters), on the editor's server, and the editor encrypts every name, email and passkey label in `editor-users.json`, including pending invites. Commit messages then name people by user id (`Edited by u_3f9a2c…`), and the history and Go live screens turn the id back into the name for people signed in. AES-256-GCM, with keys derived by HKDF and an IV derived from each value, so saving the file changes only what really changed. Without the key nothing changes. With it, a file written before is read as it is and encrypted the next time it is saved. A missing, short or wrong key shows a setup page instead of an error. Keep a copy: without it the file can't be read. See docs, Sign-in, "Names and emails in a public repo".
+- **`editor-users.json` gains `former`**: the ids and names of people who have been removed, so the history can still name them. Encrypted like the rest when the key is set. Older versions ignore it.
+- **Page and item history name the person who saved**, from the commit message, instead of the GitHub account that owns the token, which was the same name on every line.
+
 ## 0.1.0-beta.24 — 2026-12-04
 
 - **Docs: Go live.** Six new pages on putting a starter site online for free, by hand in each service's dashboard: connecting the repo to Cloudflare Pages, forms through Resend with a sending-only key and Turnstile against spam, moving the domain's DNS to Cloudflare without losing its email records, handing a site over to its owner, and prompts for Claude Code that never need an access key. No code changes.

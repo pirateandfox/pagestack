@@ -22,6 +22,7 @@ Set these in the host's environment:
 | `EDITOR_SECRET` | 32 or more random characters: `openssl rand -base64 32`. |
 | `EDITOR_ORIGIN` | The editor's public address, such as `https://edit.example.com`. |
 | `GITHUB_TOKEN` | The fine-grained token. See [GitHub storage](github.md#the-token). |
+| `EDITOR_DATA_KEY` | For a public repo: 32 or more random characters. Encrypts names and emails in the users file. See [Sign-in](sign-in.md#names-and-emails-in-a-public-repo). |
 | `HOST`, `PORT` | Where the server listens, as `@astrojs/node` reads them. Usually `HOST=0.0.0.0` and whatever port the host gives you. |
 
 Run it behind HTTPS. Passkeys need it, and the session cookie is marked `Secure` when the origin is

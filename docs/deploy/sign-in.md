@@ -18,9 +18,13 @@ The [`auth`](../reference/options.md#auth) option picks how people sign in:
 ### The users file
 
 People and the **public keys** of their passkeys are kept in `editor-users.json` in the repo
-(change it with [`usersFile`](../reference/options.md#usersfile)). Nothing in it is secret: a public
-key can't be used to sign in. Commit it like any other file. The editor changes it through the same
-storage as everything else, so each change is a commit.
+(change it with [`usersFile`](../reference/options.md#usersfile)). Nothing in it lets anyone sign in:
+a public key is only the half of a passkey that checks a signature. Commit it like any other file.
+The editor changes it through the same storage as everything else, so each change is a commit.
+
+It does say who can edit: each person's name and email, and a label for each passkey, such as
+"MacBook". In a public repo, set [`EDITOR_DATA_KEY`](#names-and-emails-in-a-public-repo) so those
+are stored encrypted.
 
 Changes to it are made carefully: when two of them happen at once (two admins, or an invite used
 while an admin changes a role), the later one is re-read and re-applied, so neither is lost.
@@ -41,6 +45,28 @@ Changing `EDITOR_SECRET` signs everyone out and makes unused invite links stop w
 
 If the secret's environment variable has another name in your setup, set
 [`secretEnv`](../reference/options.md#secretenv).
+
+### Names and emails in a public repo
+
+Set `EDITOR_DATA_KEY` (32 or more random characters, `openssl rand -base64 32`) on the editor's
+server, and the editor encrypts every name, email and passkey label in the users file, including
+pending invites and the names of people who have been removed. A reader of the repo sees only text
+like `enc1:…`, and user ids such as `u_3f9a2c…`.
+
+- **Commit messages** name people by user id too: `Edited by u_3f9a2c…` instead of a name. The
+  editor's history and **Go live** screens show the name again to anyone signed in.
+- **Turning it on** needs nothing else: values written before stay readable, and are encrypted the
+  next time the file is saved, such as when someone is invited. Commits made before keep the names
+  they were made with.
+- **Keep a copy of the key**, in a password manager. Without it the editor can't read the file:
+  every page says so until the key is back. A key that's lost for good means removing
+  `editor-users.json` and inviting everyone again.
+- **It's separate from `EDITOR_SECRET`** so that changing that secret, to sign everyone out, never
+  touches the file.
+
+The encryption is AES-256-GCM, with keys derived from `EDITOR_DATA_KEY` by HKDF. Each value's IV is
+derived from the value itself, so a saved file changes only where something really changed. The
+one thing that shows is that two encrypted values are equal.
 
 ### Invites
 

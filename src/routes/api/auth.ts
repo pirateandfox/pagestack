@@ -1,10 +1,11 @@
 // /api/editor/auth/<action> — passkey login, enrolment via invite, logout, invites.
 // Everything here is reachable without a session except `invite` (and `me` reports the session).
 import type { APIRoute } from 'astro';
-import { activeUser, bad, json, opts, secret, updateUsers } from '../../server/context';
+import { activeUser, bad, json, named, opts, secret, updateUsers } from '../../server/context';
 import { AuthError, loginOptions, loginVerify, registerOptions, registerVerify, relyingParty } from '../../server/webauthn';
 import { SESSION_COOKIE, SESSION_TTL, INVITE_TTL, clearCookieHeader, cookieHeader, createInvite, readInvite, readSession, safeNext } from '../../core/auth';
 import { addInvite, roleOf } from '../../core/users';
+import { SealError } from '../../core/seal';
 export const prerender = false;
 
 export const ALL: APIRoute = async ({ params, request, url }) => {
@@ -50,7 +51,7 @@ export const ALL: APIRoute = async ({ params, request, url }) => {
         const token = await createInvite(name, email, secret(), INVITE_TTL, now, role);
         const invite = (await readInvite(token, secret()))!;
         // Listed on the Users screen until it's used, so it can be withdrawn.
-        await updateUsers((f) => addInvite(f, { id: invite.id, name: invite.name, email: invite.email, role, createdAt: new Date(now).toISOString(), expiresAt: new Date(now + INVITE_TTL * 1000).toISOString(), by: s.name }, now), `Invite ${invite.name} (site editor)\n\nBy ${s.name}`);
+        await updateUsers((f) => addInvite(f, { id: invite.id, name: invite.name, email: invite.email, role, createdAt: new Date(now).toISOString(), expiresAt: new Date(now + INVITE_TTL * 1000).toISOString(), by: s.name }, now), `Invite ${named({ id: invite.id, name: invite.name })} (site editor)\n\nBy ${named({ id: s.sub, name: s.name })}`);
         const { origin } = relyingParty(url);
         return json({ url: `${origin}/edit/enroll?invite=${encodeURIComponent(token)}`, expiresIn: INVITE_TTL, invitedBy: s.name });
       }
@@ -58,6 +59,7 @@ export const ALL: APIRoute = async ({ params, request, url }) => {
     }
   } catch (e: any) {
     if (e instanceof AuthError) return bad(e.message, e.status);
+    if (e instanceof SealError) return bad(e.message, 503);
     console.error('[pagestack] auth error', e);
     return bad('Sign-in failed. Try again, or ask an admin for a new invite.', 400); // details stay in the log
   }

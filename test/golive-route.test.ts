@@ -14,6 +14,8 @@ vi.mock('../src/server/context', () => {
     bad: (msg: string, status = 400) => json({ error: msg }, status),
     editorOf: (locals: any) => locals.editorUser,
     isAdmin: (locals: any) => (locals.editorUser?.role ?? 'admin') === 'admin',
+    named: (who: any) => who?.name,
+    withNames: async (rows: any[]) => rows,
   };
 });
 

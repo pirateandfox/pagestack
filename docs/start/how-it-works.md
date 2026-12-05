@@ -93,6 +93,6 @@ only when code changes.
 ## Sign-in
 
 The default is passkeys: Touch ID, Face ID, Windows Hello or a security key. The list of people and
-the public keys of their passkeys is a file in the repo (`editor-users.json`). Nothing in it is
-secret. New people join from a single-use invite link. You can use a login proxy such as Cloudflare
+the public keys of their passkeys is a file in the repo (`editor-users.json`). Nothing in it lets
+anyone sign in, and with `EDITOR_DATA_KEY` set, names and emails in it are encrypted. New people join from a single-use invite link. You can use a login proxy such as Cloudflare
 Access instead. See [Sign-in](../deploy/sign-in.md).

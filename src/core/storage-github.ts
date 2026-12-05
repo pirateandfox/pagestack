@@ -274,7 +274,7 @@ export class GitHubStorage implements Storage {
   async history(p: string, limit = 30): Promise<Revision[]> {
     const q = new URLSearchParams({ path: safeRelPath(p), sha: this.branch, per_page: String(limit) });
     const data = await this.req<any[]>('GET', `${this.repoUrl}/commits?${q}`, undefined, true);
-    return (data ?? []).map((c) => ({ sha: c.sha, message: String(c.commit.message).split('\n')[0], author: c.commit.author?.name ?? '', date: c.commit.author?.date ?? '' }));
+    return (data ?? []).map((c) => ({ sha: c.sha, message: String(c.commit.message).split('\n')[0], author: editorOf(c.commit.message) ?? c.commit.author?.name ?? '', date: c.commit.author?.date ?? '' }));
   }
 
   async readAt(p: string, sha: string): Promise<string | null> {

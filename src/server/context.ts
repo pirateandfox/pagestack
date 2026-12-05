@@ -8,7 +8,8 @@ import { GitHubStorage } from '../core/storage-github';
 import { serializeRegistry, validateDoc } from '../core/schema';
 import { codeValues, sanitizeDoc, sanitizeNode } from '../core/sanitize';
 import type { CleanOptions } from '../core/sanitize';
-import { parseUsers, serializeUsers } from '../core/users';
+import { nameOf, parseUsers, serializeUsers } from '../core/users';
+import { dataKey, openUsers, sealUsers, type DataKey } from '../core/seal';
 import { parseMarkdown } from '../core/frontmatter';
 import { listRow, sortRows, type ListRow } from '../core/listing';
 import type { EditorUser, Role, UsersFile } from '../core/users';
@@ -156,7 +157,22 @@ export const clean = (page: PageDoc, locals?: unknown, keep?: PageDoc | null) =>
 export const cleanNode = (node: Node, locals: unknown, keep?: Node) => sanitizeNode(node, registry, cleanOptions(locals, keep ? { title: '', sections: [keep] } : null));
 
 // ---- people ----
-export async function loadUsers(): Promise<UsersFile> { return parseUsers(await storage().readFile(opts.usersFile)); }
+/** Encrypts names and emails in the users file when set. See core/seal.ts. */
+export const DATA_KEY_ENV = 'EDITOR_DATA_KEY';
+let keyCache: { secret: string; key: Promise<DataKey> } | null = null;
+function usersKey(): Promise<DataKey> | null {
+  const s = process.env[DATA_KEY_ENV] ?? '';
+  if (!s) return null;
+  if (keyCache?.secret !== s) keyCache = { secret: s, key: dataKey(s) };
+  return keyCache.key;
+}
+/** Names and emails are encrypted in the users file, so commit messages name people by id. */
+export const sealing = () => !!process.env[DATA_KEY_ENV];
+
+const readUsers = async (raw: string | null) => openUsers(parseUsers(raw), await usersKey());
+const writeUsers = async (file: UsersFile) => { const key = await usersKey(); return serializeUsers(key ? await sealUsers(file, key) : file); };
+
+export async function loadUsers(): Promise<UsersFile> { return readUsers(await storage().readFile(opts.usersFile)); }
 let usersCache: { file: UsersFile; at: number } | null = null;
 /**
  * Read the users file, change it and save it, as one step: if someone else saved it in between
@@ -166,9 +182,9 @@ let usersCache: { file: UsersFile; at: number } | null = null;
 export async function updateUsers(change: (file: UsersFile) => UsersFile, message: string): Promise<{ file: UsersFile; commit: CommitResult }> {
   for (let attempt = 0; ; attempt++) {
     const raw = await storage().readFile(opts.usersFile);
-    const file = change(parseUsers(raw));
+    const file = change(await readUsers(raw));
     try {
-      const commit = await storage().commit({ message, files: [{ path: opts.usersFile, content: serializeUsers(file) }], expect: { [opts.usersFile]: raw } });
+      const commit = await storage().commit({ message, files: [{ path: opts.usersFile, content: await writeUsers(file) }], expect: { [opts.usersFile]: raw } });
       usersCache = null;
       return { file, commit };
     } catch (e) {
@@ -199,9 +215,26 @@ export async function activeUser(id: string, credential?: string, now = Date.now
   return match(await cachedUsers((f) => !!match(f), now)) ?? null;
 }
 
-/** A commit message with the editor's name on it. */
+/**
+ * How a commit message names someone: their name, or with names encrypted, their user id (the
+ * editor shows the name again; a reader of the public repo sees only the id).
+ */
+export const named = (who: { id: string; name: string } | null | undefined): string | undefined =>
+  who ? (sealing() ? who.id : who.name) : undefined;
+
+/** Turns an id written by `named` back into the name, for the change history. */
+export async function nameFor(label: string): Promise<string> {
+  if (!/^u_[0-9a-f]{16}$/.test(label)) return label;
+  return nameOf(await cachedUsers((f) => !!nameOf(f, label)), label) ?? 'Former editor';
+}
+/** Puts names back on a list of changes. */
+export async function withNames<T extends { author: string }>(rows: T[]): Promise<T[]> {
+  return Promise.all(rows.map(async (r) => ({ ...r, author: await nameFor(r.author) })));
+}
+
+/** A commit message with the editor's name (or id) on it. */
 export function commitMessage(subject: string, locals: unknown): string {
-  const name = (locals as { editorUser?: { name?: string } }).editorUser?.name;
+  const name = named((locals as { editorUser?: { id: string; name: string } }).editorUser);
   // A subject can come from the client: one line, and never one that claims to name the editor.
   const line = subject.split(/\r?\n/)[0].replace(/^\s*edited by\b/i, 'Edit').slice(0, 120);
   return line + (name ? `\n\nEdited by ${name}` : '');

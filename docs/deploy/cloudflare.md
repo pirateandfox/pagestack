@@ -93,7 +93,11 @@ config there, and PageStack adjusts it.
 npx wrangler secret put EDITOR_SECRET --name acme-site-editor   # 32+ random characters
 npx wrangler secret put EDITOR_ORIGIN --name acme-site-editor   # https://edit.example.com
 npx wrangler secret put GITHUB_TOKEN  --name acme-site-editor   # the fine-grained token
+npx wrangler secret put EDITOR_DATA_KEY --name acme-site-editor # 32+ random characters, for a public repo
 ```
+
+`EDITOR_DATA_KEY` encrypts names and emails in the users file. Keep a copy of it: see
+[Names and emails in a public repo](sign-in.md#names-and-emails-in-a-public-repo).
 
 Make a secret with `openssl rand -base64 32`. Until `EDITOR_SECRET` and `GITHUB_TOKEN` are set,
 every editor page explains which one is missing instead of failing.

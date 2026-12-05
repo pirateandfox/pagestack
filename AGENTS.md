@@ -71,7 +71,7 @@ dev only), `pages` (`false` for no block pages), `storage` (`local` | `github`),
 `siteName`, `secretEnv`, `interactiveSelector`, `reservedSlugs`, `redirectsFile`, `patternsFile`, `clientIpHeader`.
 
 Environment at runtime (never in the repo): `EDITOR_SECRET` (16+ chars, signs sessions/challenges/
-invites), `EDITOR_ORIGIN` (set it in production), `EDITOR_PROXY_SECRET` (optional, with `none-behind-proxy`), `GITHUB_TOKEN` (github storage; contents + pull requests
+invites), `EDITOR_DATA_KEY` (optional, 32+ chars, encrypts personal details in the users file), `EDITOR_ORIGIN` (set it in production), `EDITOR_PROXY_SECRET` (optional, with `none-behind-proxy`), `GITHUB_TOKEN` (github storage; contents + pull requests
 on one repo). The host conventionally gates the integration on `EDITOR=dev` / `EDITOR=1`.
 
 Build modes: with the integration disabled the host's build is untouched. Enabled in a build, the
@@ -186,7 +186,9 @@ Notes:
 - **The public site stays static and clean.** No editor code, CSS or attributes on public pages. A
   disabled integration must leave the host's build byte-identical.
 - **No hosted services, no database.** Content lives in the host's repo. The only server state is the
-  signed cookie; the only secret is `EDITOR_SECRET`. Public keys in `editor-users.json` are not secrets.
+  signed cookie. The secrets are `EDITOR_SECRET` (signing) and the optional `EDITOR_DATA_KEY`, which
+  encrypts names, emails and passkey labels in `editor-users.json` (`src/core/seal.ts`). Public keys
+  there are not secrets. With the data key set, commit messages name people by user id, never by name.
 - **Nothing site-specific.** No host names, class names, URLs or content in this package, its docs, CHANGELOG or ROADMAP (say "a host"). Vary it by option. Maintainers keep the list of sites that use PageStack outside this repo.
 - **Never commit to a host's `main` from the editor** unless the host configured that branch
   explicitly. The `github` storage commits to `github.branch` and can open a PR instead.

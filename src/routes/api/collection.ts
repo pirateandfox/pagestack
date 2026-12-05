@@ -8,7 +8,7 @@
 //        also moves the file and adds a redirect (when the collection has `url` and the site a redirects file)
 // DELETE /api/editor/collection/<id>/<slug>
 import type { APIRoute } from 'astro';
-import { bad, collections, commitMessage, json, listItems, listPages, opts, reservedSlugs, storage } from '../../server/context';
+import { bad, collections, commitMessage, json, listItems, listPages, opts, reservedSlugs, storage, withNames } from '../../server/context';
 import { isSha, sha256, type FileChange } from '../../core/storage';
 import { parseMarkdown, writeMarkdown } from '../../core/frontmatter';
 import { addRedirectLine, slugProblem } from '../../core/pages';
@@ -35,7 +35,7 @@ export const GET: APIRoute = async ({ params, url }) => {
   if (!c) return bad('no such collection', 404);
   if (!params.slug) return json({ items: await listItems(c) });
   if (!SLUG.test(params.slug)) return bad('not found', 404);
-  if (url.searchParams.has('revisions')) return json({ revisions: await storage().history(file(c, params.slug)) });
+  if (url.searchParams.has('revisions')) return json({ revisions: await withNames(await storage().history(file(c, params.slug))) });
   const rev = url.searchParams.get('rev');
   if (rev) {
     if (!isSha(rev)) return bad('bad revision');

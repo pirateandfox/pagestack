@@ -3,7 +3,7 @@
 // server-side state is the committed users file (public keys) read/written through storage.
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
-import { cachedUsers, loadUsers, opts, secret, updateUsers } from './context';
+import { cachedUsers, loadUsers, named, opts, secret, updateUsers } from './context';
 import { b64url, createChallengeToken, createSession, readChallengeToken, readInvite, unb64url, type InvitePayload } from '../core/auth';
 import { addCredential, findByCredential, findByEmail, inviteUsed, type EditorUser, type StoredCredential } from '../core/users';
 
@@ -82,13 +82,15 @@ export async function registerVerify(url: URL, token: string, response: Registra
     createdAt: new Date().toISOString(), inviteId: invite.id, label: label?.slice(0, 60) || undefined,
   };
   let user!: EditorUser;
+  // The person's id, when they already have one; a new person is named by the invite they used.
+  const known = findByEmail(await loadUsers(), invite.email);
   const { commit } = await updateUsers((f) => {
     // Read again on a retry: the invite may have been withdrawn in the meantime.
     if (inviteUsed(f, invite.id)) throw new AuthError('This invite link has already been used or was withdrawn.');
     const added = addCredential(f, invite, credential);
     user = added.user;
     return added.file;
-  }, `Add passkey for ${invite.name} (site editor)`);
+  }, `Add passkey for ${named(known ?? { id: invite.id, name: invite.name })} (site editor)`);
   return { user, commit, session: await createSession({ id: user.id, name: user.name }, secret(), credential.id) };
   } finally { claimed.delete(invite.id); }
 }

@@ -160,7 +160,7 @@ describe('GitHubStorage page lifecycle', () => {
   });
   it('lists revisions, first line of the message only', async () => {
     const gh = fakeGitHub();
-    expect(await make(gh).history('p/a.json', 5)).toEqual([{ sha: 'abc1234', message: 'Edit page', author: 'Bot', date: '2026-11-01T10:00:00Z' }]);
+    expect(await make(gh).history('p/a.json', 5)).toEqual([{ sha: 'abc1234', message: 'Edit page', author: 'Sam', date: '2026-11-01T10:00:00Z' }]);
     expect(gh.calls[0].path).toContain('/commits?path=p%2Fa.json&sha=main&per_page=5');
   });
   it('reads a file at a commit and refuses anything else', async () => {

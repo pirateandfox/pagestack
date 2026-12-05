@@ -6,7 +6,7 @@
 // DELETE /api/editor/page/<slug>   { base } -> removes the page (one commit; git keeps it).
 //        `base` is the hash the editor loaded; a mismatch means someone else saved first (409).
 import type { APIRoute } from 'astro';
-import { bad, clean, commitMessage, json, listPages, opts, pageFields, pageName, pagePath, readPage, registry, reservedSlugs, serializePage, slugRe, storage, validate } from '../../server/context';
+import { bad, clean, commitMessage, json, listPages, opts, pageFields, pageName, pagePath, readPage, registry, reservedSlugs, serializePage, slugRe, storage, validate, withNames } from '../../server/context';
 import { addRedirect, slugProblem } from '../../core/pages';
 import { missingInPage, missingMessage } from '../../core/required';
 import { isSha } from '../../core/storage';
@@ -18,7 +18,7 @@ const STALE = 'The page changed since you opened it. Reload to get the latest ve
 export const GET: APIRoute = async ({ params, url }) => {
   const slug = params.slug || 'index';
   if (!slugRe.test(slug) || slug.includes('..')) return bad('no such page', 404);
-  if (url.searchParams.has('revisions')) return json({ revisions: await storage().history(pagePath(slug)) });
+  if (url.searchParams.has('revisions')) return json({ revisions: await withNames(await storage().history(pagePath(slug))) });
   const rev = url.searchParams.get('rev');
   if (rev !== null) {
     if (!isSha(rev)) return bad('bad revision');

@@ -1,5 +1,6 @@
 // Guards /edit/* and /api/editor/*. Public pages are untouched (and don't exist in SSR anyway:
 // they're prerendered). Uploads the build doesn't have are served by routes/uploaded.ts.
+import { SealError } from '../core/seal';
 import { defineMiddleware } from 'astro:middleware';
 import { activeUser, opts, secret, storage, publicUrl } from './context';
 import { SESSION_COOKIE, clearCookieHeader, readSession } from '../core/auth';
@@ -69,6 +70,8 @@ function setupProblem(): string | null {
   if (opts.auth === 'passkey' && (process.env[opts.secretEnv] ?? '').length < 16) {
     return `The editor has no signing key yet. Add an ${opts.secretEnv} secret (at least 16 random characters) to the editor deployment.`;
   }
+  const dataKey = process.env.EDITOR_DATA_KEY ?? '';
+  if (dataKey && dataKey.length < 32) return 'EDITOR_DATA_KEY is too short. Use at least 32 random characters, such as the output of: openssl rand -base64 32.';
   return null;
 }
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -113,7 +116,13 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
   if (opts.auth === 'passkey' && !PUBLIC.some((re) => re.test(pathname))) {
     const session = await readSession(request.headers.get('cookie'), secret());
-    const user = session && await activeUser(session.sub, session.cred);
+    let user: Awaited<ReturnType<typeof activeUser>> = null;
+    try { user = session && await activeUser(session.sub, session.cred); } catch (e) {
+      // The users file is encrypted and the key is missing or wrong: say so, like a missing secret.
+      if (!(e instanceof SealError)) throw e;
+      if (pathname.startsWith('/api/')) return done(json({ error: e.message }, 503));
+      return done(new Response(setupPage(e.message), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
+    }
     if (!user) {
       // A valid session for someone who was removed ends here, without waiting for it to expire.
       const headers: Record<string, string> = session ? { 'set-cookie': clearCookieHeader(SESSION_COOKIE, ctx.url.protocol === 'https:') } : {};

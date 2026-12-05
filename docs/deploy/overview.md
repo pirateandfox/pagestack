@@ -45,7 +45,8 @@ other push.
 
    `auth: 'none'` is refused in a build, so a deployed editor can't be left open by mistake.
 3. **Build and deploy the editor**: [Cloudflare Workers](cloudflare.md) or [Node](node.md).
-4. **Set its secrets**: `EDITOR_SECRET`, `EDITOR_ORIGIN` and `GITHUB_TOKEN`. See
+4. **Set its secrets**: `EDITOR_SECRET`, `EDITOR_ORIGIN` and `GITHUB_TOKEN`, and `EDITOR_DATA_KEY` if
+   the repo is public. See
    [Environment variables](../reference/environment.md). Until `EDITOR_SECRET` and `GITHUB_TOKEN`
    are set, every editor page says which one is missing.
 5. **Invite yourself**: `EDITOR_SECRET=… npx pagestack-invite --name "You" --email you@example.com --origin https://edit.example.com`.
