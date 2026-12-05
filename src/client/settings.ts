@@ -99,11 +99,11 @@ $('[data-add-passkey]')?.addEventListener('click', async () => {
   } catch (e: any) { status('github', e?.name === 'NotAllowedError' ? 'Cancelled.' : e.message, 'bad'); }
 });
 
-async function loadUpdates() {
+async function loadUpdates(now = false) {
   const line = $('[data-version-line]')!, notes = $('[data-notes]')!, btn = $<HTMLButtonElement>('[data-update]')!;
   notes.replaceChildren(); btn.hidden = true;
   try {
-    const u = await api('GET', undefined, '/api/editor/updates?run=1');
+    const u = await api('GET', undefined, `/api/editor/updates?run=1${now ? '&now=1' : ''}`);
     if (u.off) { line.textContent = `This site runs PageStack ${u.current}. Checking for new versions is off.`; return; }
     if (!u.available) line.textContent = `This site runs PageStack ${u.current}, the newest version${u.latest ? '' : ' as far as we know (npm could not be reached)'}.`;
     else line.textContent = `This site runs PageStack ${u.current}. ${u.latest} is available.`;
@@ -163,3 +163,11 @@ root.dataset.ready = '1';
   update();
 }
 
+// Ask npm now instead of waiting for the next check (a few times a day), and refresh the bell.
+$<HTMLButtonElement>('[data-check-now]')?.addEventListener('click', async (e) => {
+  const b = e.currentTarget as HTMLButtonElement;
+  b.disabled = true;
+  sessionStorage.removeItem('ps-cache:/api/editor/updates');
+  await loadUpdates(true);
+  b.disabled = false;
+});

@@ -11,17 +11,20 @@ const KEY = 'ps-bell-dismissed';
 const dismissed = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]')); } catch { return new Set(); } };
 const dismiss = (id: string) => { const d = dismissed(); d.add(id); localStorage.setItem(KEY, JSON.stringify([...d].slice(-200))); };
 
+// Saved answers are tied to the version the editor runs, so after an update the bell asks again
+// instead of still offering the version that's now installed.
+const running = root?.dataset.version ?? '';
 async function cached<T>(url: string, minutes: number): Promise<T | null> {
   const k = `ps-cache:${url}`;
   try {
     const hit = JSON.parse(sessionStorage.getItem(k) ?? 'null');
-    if (hit && Date.now() - hit.at < minutes * 60_000) return hit.data as T;
+    if (hit && hit.v === running && Date.now() - hit.at < minutes * 60_000) return hit.data as T;
   } catch { /* ignore */ }
   try {
     const res = await fetch(url, { headers: { accept: 'application/json' } });
     if (!res.ok) return null;
     const data = await res.json() as T;
-    sessionStorage.setItem(k, JSON.stringify({ at: Date.now(), data }));
+    sessionStorage.setItem(k, JSON.stringify({ at: Date.now(), v: running, data }));
     return data;
   } catch { return null; }
 }

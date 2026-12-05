@@ -31,7 +31,7 @@ never shown again: to change one, paste a new one.
 | **Spam protection** | The Turnstile secret key. See [Spam protection](../live/forms.md#spam-protection). |
 | **Editing address** | The one address the editor works on. Change it after the site moves to its own domain. See [Move the domain](../live/domain.md#6-move-the-editor-to-the-domain). |
 | **GitHub** | A link to the site's app on GitHub; **Add a passkey on this device**, for people who signed in with GitHub; **Disconnect**. |
-| **Updates** | The version the site runs, what's new, the **Update** button, and whether to check for new versions. |
+| **Updates** | The version the site runs, what's new, the **Update** button, **Check now**, and whether to check for new versions. |
 
 ## The bell
 

@@ -24,10 +24,11 @@ const own = ((pkg as any).pagestack?.releases ?? []) as ReleaseNote[];
 
 async function latest(force = false): Promise<Checked> {
   const now = Date.now();
-  if (!force && memo && now - memo.at < EVERY) return memo;
+  // "Check now" asks npm at most once a minute.
+  if (memo && now - memo.at < (force ? 60_000 : EVERY)) return memo;
   const store = siteStore();
   const saved = store ? await getJson<Checked>(store, 'updates:checked') : null;
-  if (!force && saved && now - saved.at < EVERY) return (memo = saved);
+  if (saved && now - saved.at < (force ? 60_000 : EVERY)) return (memo = saved);
   try {
     const res = await fetch(`https://registry.npmjs.org/${(pkg as any).name}/latest`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(String(res.status));
