@@ -29,6 +29,9 @@ const { default: cloudflare } = deployed ? await import('@astrojs/cloudflare') :
 
 export default defineConfig({
   output: 'static',
+  // PageStack keeps no Astro sessions. Without this the adapter adds a SESSION KV binding, and
+  // Cloudflare's preview builds fail ("binding SESSION of type kv_namespace must have a namespace_id").
+  session: false,
   ...(cloudflare ? { adapter: cloudflare({ prerenderEnvironment: 'node', imageService: 'passthrough' }) } : {}),
   integrations: [
     ...(editor

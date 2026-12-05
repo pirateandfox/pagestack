@@ -21,7 +21,7 @@
 ### Migrating a site from beta.25
 
 1. `npm install @pirateandfox/pagestack@0.1.0-beta.26 @astrojs/cloudflare --save-exact`.
-2. Build the whole site with the editor: `"build": "EDITOR=1 astro build"`, with the Cloudflare adapter in `astro.config.mjs` whenever `EDITOR=1`, `storage: 'github'`, `auth: 'passkey'`.
+2. Build the whole site with the editor: `"build": "EDITOR=1 astro build"`, with the Cloudflare adapter in `astro.config.mjs` whenever `EDITOR=1`, `storage: 'github'`, `auth: 'passkey'`, and `session: false` at the top level of the config (otherwise the adapter adds a `SESSION` KV binding and Cloudflare's preview builds fail).
 3. One `wrangler.jsonc`: `"assets": { "directory": "./dist/client", "binding": "ASSETS" }`, `"d1_databases": [{ "binding": "PAGESTACK_DB", "database_name": "<site>" }]` (create it with `npx wrangler d1 create <site>`), `"previews": {}`. Remove any `run_worker_first` you set; the integration sets it.
 4. Point the site's forms at `/api/pagestack/form` and remove the old form function. Any other Pages Function (`functions/`) doesn't run on a Worker: rewrite it as an Astro endpoint with `export const prerender = false` (for example `src/pages/api/geo.ts`) and add its path to `assets.run_worker_first` in `wrangler.jsonc`. The integration keeps paths you list there.
 5. Connect the repo in Cloudflare (Workers → the Worker → Settings → Builds) and deploy. Check the public site on its `workers.dev` address; the old site keeps serving the domain meanwhile.
