@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-beta.29 — unreleased
+## 0.1.0-beta.29 — 2026-12-05
 
 - **After an update, the bell stops offering the version you just installed.** Its saved answer is tied to the version the editor runs, so a rebuilt editor asks again.
 - **Check now** under Editor settings → Updates asks npm straight away (at most once a minute) instead of waiting for the next check.

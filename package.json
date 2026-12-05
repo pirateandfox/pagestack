@@ -85,6 +85,12 @@
   "pagestack": {
     "releases": [
       {
+        "version": "0.1.0-beta.29",
+        "date": "2026-12-05",
+        "summary": "The bell stops offering a version once it is installed, and Check now under Updates asks npm straight away.",
+        "breaking": false
+      },
+      {
         "version": "0.1.0-beta.28",
         "date": "2026-12-05",
         "summary": "One Settings area with a list down the left (Site, People, Editor), and Users lists the people who sign in with GitHub.",
