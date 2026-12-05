@@ -138,3 +138,28 @@ $<HTMLButtonElement>('[data-update]')!.addEventListener('click', async (e) => {
 api('GET').then(show).catch((e) => status('email', e.message, 'bad'));
 void loadUpdates();
 root.dataset.ready = '1';
+
+// The list of sections on the left: mark the one being read. That's the last section whose top
+// has passed a line near the top of the window, or the last one when the page can't scroll further.
+{
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.ps-settings__nav a')];
+  const panels = links.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean) as HTMLElement[];
+  const mark = (id: string) => links.forEach((a) => a.setAttribute('aria-current', String(a.hash === `#${id}`)));
+  // A section clicked in the list stays marked until the person scrolls themselves (near the end
+  // of the page it may not reach the top of the window).
+  let picked = '';
+  const update = () => {
+    if (picked) return mark(picked);
+    if (!panels.length) return;
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    let current = panels[0];
+    for (const p of panels) if (p.getBoundingClientRect().top <= window.innerHeight * 0.3) current = p;
+    mark((atEnd ? panels[panels.length - 1] : current).id);
+  };
+  links.forEach((a) => a.addEventListener('click', () => { picked = a.hash.slice(1); mark(picked); }));
+  for (const ev of ['wheel', 'touchmove', 'keydown']) addEventListener(ev, () => { picked = ''; }, { passive: true });
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  update();
+}
+

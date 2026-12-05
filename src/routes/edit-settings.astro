@@ -8,14 +8,27 @@ import '../client/shell.css';
 export const prerender = false;
 if (!isAdmin(Astro.locals)) return Astro.redirect('/edit');
 const github = opts.storage === 'github';
+// The sections, for the list on the left that jumps to each one.
+const sections = [
+  { id: 'email', label: 'Form email' },
+  { id: 'spam', label: 'Spam protection' },
+  { id: 'address', label: 'Editing address' },
+  ...(github ? [{ id: 'github', label: 'GitHub' }] : []),
+  { id: 'updates', label: 'Updates' },
+];
 ---
 <!doctype html>
 <html lang="en">
   <head><Head title={`${opts.siteName} — editor settings`} /></head>
   <body class="ps-index">
     <Nav current="settings" />
-    <main class="ps-index__main" id="ps-settings" data-github={github ? '1' : undefined}>
+    <main class="ps-index__main ps-settings" id="ps-settings" data-github={github ? '1' : undefined}>
       <header class="ps-index__head"><div><h1>Editor settings</h1><p class="ps-muted">For the editor and the site's forms. Keys you save here are kept in this site's own storage and never shown again.</p></div></header>
+      <div class="ps-settings__layout">
+      <nav class="ps-settings__nav" aria-label="Settings sections">
+        {sections.map((x) => <a href={`#${x.id}`}>{x.label}</a>)}
+      </nav>
+      <div class="ps-settings__body">
 
       <section class="ps-panel" id="email">
         <h2>Email for form submissions</h2>
@@ -102,6 +115,8 @@ const github = opts.storage === 'github';
         <p class="ps-status" data-status="updates" role="status"></p>
         <label class="ps-choice"><input type="checkbox" name="updateCheck" /> <span>Check for new versions of PageStack<br /><span class="ps-muted">The editor asks the npm registry, a few times a day at most, for the newest version number. Nothing about your site or the people who edit it is sent.</span></span></label>
       </section>
+      </div>
+      </div>
     </main>
     <script>import '../client/settings.ts';</script>
   </body>

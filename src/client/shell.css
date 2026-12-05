@@ -470,3 +470,16 @@ body.ps-browse { margin: 0; height: 100vh; display: grid; grid-template-rows: au
 .ps-limit { position: sticky; top: 0; z-index: 100; display: flex; gap: 8px; align-items: center; padding: 10px 16px; background: #fef2f2; color: #7f1d1d; border-bottom: 1px solid #fecaca; font-size: 14px; }
 .ps-limit a { color: inherit; font-weight: 600; }
 .ps-limit button { margin-left: auto; background: none; border: 0; font-size: 18px; cursor: pointer; color: inherit; }
+
+/* Editor settings: a list of the sections on the left that jumps to each and follows the scroll. */
+.ps-index__main.ps-settings { max-width: 1060px; }
+.ps-settings__layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 28px; align-items: start; }
+.ps-settings__nav { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 2px; }
+.ps-settings__nav a { padding: 7px 10px; border-radius: 6px; color: var(--ps-muted); text-decoration: none; font-size: 14px; }
+.ps-settings__nav a:hover { background: #fff; color: var(--ps-text); }
+.ps-settings__nav a[aria-current=true] { background: #fff; color: var(--ps-text); font-weight: 600; box-shadow: inset 3px 0 0 var(--ps-accent); }
+.ps-settings__body .ps-panel { scroll-margin-top: 20px; }
+@media (max-width: 760px) {
+  .ps-settings__layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ps-settings__nav { position: static; flex-direction: row; flex-wrap: wrap; }
+}

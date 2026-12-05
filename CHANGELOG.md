@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-beta.28 — unreleased
+
+- **Editor settings has a list of its sections on the left** (Form email, Spam protection, Editing address, GitHub, Updates). Click one to jump to it; the list marks the section you're reading. On a narrow screen the list sits above the sections.
+
 ## 0.1.0-beta.27 — 2026-12-05
 
 - **A tidier top bar.** The content (Pages, collections, Media) on the left. On the right: **Browse site ↗**, the bell, a gear menu (**Site settings**, and for admins **Users** and **Editor settings**) and a round avatar with your initial (who you're signed in as, and **Sign out**). The Inbox moved into the bell: **Open the inbox** is always at the bottom of it for admins, so cleared messages are a click away. The editor's **Settings** screen is now called **Editor settings**, so it isn't confused with **Site settings**.
