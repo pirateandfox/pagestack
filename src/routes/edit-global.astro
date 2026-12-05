@@ -2,6 +2,7 @@
 // /edit/global/<id> — a site-wide document (menus, footer…) the host declares in its sections module.
 import { globals, listPages, opts, publicPath } from '../server/context';
 import Nav from './Nav.astro';
+import SettingsSide from './SettingsSide.astro';
 import '../client/shell.css';
 export const prerender = false;
 const id = Astro.params.id!;
@@ -23,7 +24,10 @@ const boot = {
   </head>
   <body class="ps-index">
     <Nav current="settings" />
-    <main class="ps-index__main ps-global">
+    <main class="ps-index__main ps-settings">
+      <div class="ps-settings__layout">
+      <SettingsSide current={`global:${id}`} />
+      <div class="ps-settings__body ps-global">
       <header class="ps-index__head">
         <div>
           <h1>{def.label}</h1>
@@ -32,6 +36,8 @@ const boot = {
         <button type="button" id="ps-global-save" class="ps-btn ps-btn--primary" disabled>Save</button>
       </header>
       <div id="ps-global-form" class="ps-global__form"><p class="ps-muted">Loading…</p></div>
+      </div>
+      </div>
     </main>
     <div id="ps-modal-root"></div>
     <script is:inline set:html={`window.__PS_GLOBAL__ = ${JSON.stringify(boot).replace(/</g, '\\u003c')};`} />

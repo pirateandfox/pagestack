@@ -1,0 +1,28 @@
+---
+// The list down the left of every settings screen: the site's own settings (its globals), the
+// people who can edit, and the editor's settings. `current` is the screen: 'global:<id>',
+// 'users' or 'editor'. On the Editor settings screen its section links jump within the page.
+import { editorOf, globals, opts } from '../server/context';
+const { current } = Astro.props as { current: string };
+const user = editorOf(Astro.locals);
+const admin = (user?.role ?? 'admin') === 'admin';
+const groups = [
+  { label: 'Site', links: Object.entries(globals).map(([id, g]) => ({ label: g.label, href: `/edit/global/${id}`, here: current === `global:${id}` })) },
+  ...(admin && opts.auth === 'passkey' ? [{ label: 'People', links: [{ label: 'Users', href: '/edit/users', here: current === 'users' }] }] : []),
+  ...(admin ? [{ label: 'Editor', links: [
+    { label: 'Form email', href: '/edit/settings#email' },
+    { label: 'Spam protection', href: '/edit/settings#spam' },
+    { label: 'Editing address', href: '/edit/settings#address' },
+    ...(opts.storage === 'github' ? [{ label: 'GitHub', href: '/edit/settings#github' }] : []),
+    { label: 'Updates', href: '/edit/settings#updates' },
+  ].map((l) => ({ ...l, here: false })) }] : []),
+].filter((g) => g.links.length);
+---
+<nav class="ps-settings__nav" aria-label="Settings">
+  {groups.map((g) => (
+    <div class="ps-settings__group">
+      <p class="ps-settings__label">{g.label}</p>
+      {g.links.map((l) => <a href={l.href} aria-current={l.here ? 'page' : undefined} data-section={current === 'editor' && l.href.startsWith('/edit/settings#') ? l.href.split('#')[1] : undefined}>{l.label}</a>)}
+    </div>
+  ))}
+</nav>

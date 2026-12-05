@@ -3,6 +3,7 @@
 import { isAdmin, opts } from '../server/context';
 import { githubSignIn, siteRepo } from '../server/state';
 import Nav from './Nav.astro';
+import SettingsSide from './SettingsSide.astro';
 import '../client/shell.css';
 export const prerender = false;
 if (!isAdmin(Astro.locals)) return Astro.redirect('/edit');
@@ -21,11 +22,21 @@ const repo = siteRepo();
   </head>
   <body class="ps-index">
     <Nav current="users" />
-    <main class="ps-index__main">
+    <main class="ps-index__main ps-settings">
+      <div class="ps-settings__layout">
+      <SettingsSide current="users" />
+      <div class="ps-settings__body">
       <header class="ps-index__head"><div><h1>Users</h1><p class="ps-muted">Admins manage people, settings and the inbox, and can write raw HTML. Editors do everything else.</p></div></header>
-      {github && <p class="ps-panel">Anyone with write access to <strong>{repo}</strong> on GitHub can sign in with GitHub, as an admin. To add or remove them, change who can write to the repository on GitHub (<a href={`https://github.com/${repo}/settings/access`} target="_blank" rel="noopener">Collaborators</a>). The people below sign in with a passkey.</p>}
+      {github && (
+        <section id="ps-github-people" class="ps-invites">
+          <h2>Sign in with GitHub</h2>
+          <p class="ps-muted">Everyone with write access to <strong>{repo}</strong> on GitHub, as an admin. To add or remove someone, change who can write to the repository on GitHub: <a href={`https://github.com/${repo}/settings/access`} target="_blank" rel="noopener">Collaborators</a>.</p>
+          <ul class="ps-pagelist"><li><span class="ps-muted">Asking GitHub…</span></li></ul>
+        </section>
+      )}
       {passkey ? (
         <>
+          {github && <h2 class="ps-users__heading">Sign in with a passkey</h2>}
           <ul class="ps-pagelist" id="ps-users"></ul>
           <section id="ps-invites" class="ps-invites" hidden>
             <h2>Invites not used yet</h2>
@@ -44,6 +55,8 @@ const repo = siteRepo();
           </details>
         </>
       ) : <p>People are managed by your login proxy, not here.</p>}
+      </div>
+      </div>
     </main>
     <div id="ps-modal-root"></div>
     {passkey && <script>import '../client/users.ts';</script>}

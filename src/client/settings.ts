@@ -142,12 +142,12 @@ root.dataset.ready = '1';
 // The list of sections on the left: mark the one being read. That's the last section whose top
 // has passed a line near the top of the window, or the last one when the page can't scroll further.
 {
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('.ps-settings__nav a')];
-  const panels = links.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean) as HTMLElement[];
-  const mark = (id: string) => links.forEach((a) => a.setAttribute('aria-current', String(a.hash === `#${id}`)));
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.ps-settings__nav a[data-section]')];
+  const panels = links.map((a) => document.getElementById(a.dataset.section!)).filter(Boolean) as HTMLElement[];
+  const mark = (id: string) => links.forEach((a) => (a.dataset.section === id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   // A section clicked in the list stays marked until the person scrolls themselves (near the end
   // of the page it may not reach the top of the window).
-  let picked = '';
+  let picked = links.some((a) => `#${a.dataset.section}` === location.hash) ? location.hash.slice(1) : '';
   const update = () => {
     if (picked) return mark(picked);
     if (!panels.length) return;
@@ -156,7 +156,7 @@ root.dataset.ready = '1';
     for (const p of panels) if (p.getBoundingClientRect().top <= window.innerHeight * 0.3) current = p;
     mark((atEnd ? panels[panels.length - 1] : current).id);
   };
-  links.forEach((a) => a.addEventListener('click', () => { picked = a.hash.slice(1); mark(picked); }));
+  links.forEach((a) => a.addEventListener('click', () => { picked = a.dataset.section!; mark(picked); }));
   for (const ev of ['wheel', 'touchmove', 'keydown']) addEventListener(ev, () => { picked = ''; }, { passive: true });
   addEventListener('scroll', update, { passive: true });
   addEventListener('resize', update);

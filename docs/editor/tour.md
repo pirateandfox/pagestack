@@ -33,7 +33,7 @@ And on the right, from left to right:
 | **Publish changes** | On sites with a staging step, when saved changes aren't live yet. See [Saving and publishing](saving-and-publishing.md). |
 | **Browse site ↗** | The site as visitors see it. Click around, then **Edit this page**. |
 | **The bell** | What's new: form messages, a new version of PageStack. For admins, **Open the inbox** at the bottom lists every message sent through the site's forms. See [Inbox, settings and updates](inbox-and-settings.md). |
-| **The gear** | **Site settings**: the site-wide things, such as menus, the footer and contact details (with only one, it has its own name, such as **Site details**). For admins, also **Users** (who can sign in with a passkey, and invites) and **Editor settings** (form email, spam protection, the editing address, GitHub and updates). |
+| **The gear** | Settings. A list down the left has the site's own settings (such as **Site details** and **Theme**: menus, the footer, contact details, the look), and for admins **Users** (who can sign in, and invites) and the **Editor** settings (form email, spam protection, the editing address, GitHub and updates). |
 | **Your initial** | Who you're signed in as, and **Sign out**. |
 
 ## Editing a page

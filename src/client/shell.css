@@ -474,12 +474,17 @@ body.ps-browse { margin: 0; height: 100vh; display: grid; grid-template-rows: au
 /* Editor settings: a list of the sections on the left that jumps to each and follows the scroll. */
 .ps-index__main.ps-settings { max-width: 1060px; }
 .ps-settings__layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 28px; align-items: start; }
-.ps-settings__nav { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 2px; }
+.ps-settings__nav { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 14px; }
+.ps-settings__group { display: flex; flex-direction: column; gap: 2px; }
+.ps-settings__label { margin: 0 0 2px; padding: 0 10px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ps-muted); }
+.ps-settings__body .ps-index__head { margin-top: 0; }
+.ps-users__heading { font-size: 15px; font-weight: 600; margin: 28px 0 8px; }
 .ps-settings__nav a { padding: 7px 10px; border-radius: 6px; color: var(--ps-muted); text-decoration: none; font-size: 14px; }
 .ps-settings__nav a:hover { background: #fff; color: var(--ps-text); }
-.ps-settings__nav a[aria-current=true] { background: #fff; color: var(--ps-text); font-weight: 600; box-shadow: inset 3px 0 0 var(--ps-accent); }
+.ps-settings__nav a[aria-current=true], .ps-settings__nav a[aria-current=page] { background: #fff; color: var(--ps-text); font-weight: 600; box-shadow: inset 3px 0 0 var(--ps-accent); }
 .ps-settings__body .ps-panel { scroll-margin-top: 20px; }
 @media (max-width: 760px) {
   .ps-settings__layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ps-settings__nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .ps-settings__group { flex-direction: row; flex-wrap: wrap; align-items: center; }
 }

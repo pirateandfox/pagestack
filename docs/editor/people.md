@@ -49,9 +49,13 @@ Everyone who signs in with GitHub is an admin.
 
 ## The Users screen (admins)
 
-**Users** lists everyone who signs in with a passkey, their passkeys, and invites nobody has used
-yet. On a site connected to GitHub it also says that anyone with write access to the repository can
-sign in with GitHub, and links to the repository's collaborators, where those people are managed.
+**Users** is in Settings (the gear at the top right). On a site connected to GitHub it starts with
+**Sign in with GitHub**: everyone with write access to the repository, read from GitHub each time
+you open the screen, with you marked. They're added and removed on GitHub, through the link to the
+repository's collaborators, not here.
+
+Below that, **Sign in with a passkey** lists everyone invited by link, their passkeys, and invites
+nobody has used yet.
 
 - **Invite someone**: their name, email and role, then **Create invite link**. You get a link to
   send them yourself; the editor doesn't send email.

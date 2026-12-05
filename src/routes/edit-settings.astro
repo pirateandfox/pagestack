@@ -4,18 +4,11 @@
 import { isAdmin, opts } from '../server/context';
 import Nav from './Nav.astro';
 import Head from './Head.astro';
+import SettingsSide from './SettingsSide.astro';
 import '../client/shell.css';
 export const prerender = false;
 if (!isAdmin(Astro.locals)) return Astro.redirect('/edit');
 const github = opts.storage === 'github';
-// The sections, for the list on the left that jumps to each one.
-const sections = [
-  { id: 'email', label: 'Form email' },
-  { id: 'spam', label: 'Spam protection' },
-  { id: 'address', label: 'Editing address' },
-  ...(github ? [{ id: 'github', label: 'GitHub' }] : []),
-  { id: 'updates', label: 'Updates' },
-];
 ---
 <!doctype html>
 <html lang="en">
@@ -23,12 +16,10 @@ const sections = [
   <body class="ps-index">
     <Nav current="settings" />
     <main class="ps-index__main ps-settings" id="ps-settings" data-github={github ? '1' : undefined}>
-      <header class="ps-index__head"><div><h1>Editor settings</h1><p class="ps-muted">For the editor and the site's forms. Keys you save here are kept in this site's own storage and never shown again.</p></div></header>
       <div class="ps-settings__layout">
-      <nav class="ps-settings__nav" aria-label="Settings sections">
-        {sections.map((x) => <a href={`#${x.id}`}>{x.label}</a>)}
-      </nav>
+      <SettingsSide current="editor" />
       <div class="ps-settings__body">
+      <header class="ps-index__head"><div><h1>Editor settings</h1><p class="ps-muted">For the editor and the site's forms. Keys you save here are kept in this site's own storage and never shown again.</p></div></header>
 
       <section class="ps-panel" id="email">
         <h2>Email for form submissions</h2>

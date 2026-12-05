@@ -13,7 +13,26 @@ async function call(method: string, body?: unknown) {
   if (!res.ok) { toast(data.error || 'That did not work.', 'error'); return load(); }
   draw(data.users); drawInvites(data.invites ?? []);
 }
-async function load() { const r = await fetch('/api/editor/users'); const d = await r.json(); draw(d.users ?? []); drawInvites(d.invites ?? []); }
+async function load() { const r = await fetch('/api/editor/users'); const d = await r.json(); draw(d.users ?? []); drawInvites(d.invites ?? []); drawGithub(d.github ?? null); }
+
+interface GithubPerson { login: string; url: string; admin: boolean; you: boolean }
+/** People who sign in with GitHub. Managed on GitHub, so only listed here. */
+function drawGithub(gh: { people: GithubPerson[]; error?: string } | null) {
+  const box = document.querySelector<HTMLElement>('#ps-github-people ul');
+  if (!box) return;
+  if (!gh) { box.closest('section')!.hidden = true; return; }
+  if (gh.error) { box.replaceChildren(Object.assign(document.createElement('li'), { textContent: `Couldn't list them: ${gh.error}` })); return; }
+  box.replaceChildren(...gh.people.map((p) => {
+    const li = document.createElement('li');
+    const who = document.createElement('div'); who.className = 'ps-pagelist__edit';
+    const name = document.createElement('a'); name.href = p.url; name.target = '_blank'; name.rel = 'noopener';
+    name.append(text('strong', p.login + (p.you ? ' (you)' : '')));
+    who.append(name, text('span', `Admin · ${p.admin ? 'owns the repository' : 'can write to the repository'}`, 'ps-muted'));
+    li.append(who);
+    return li;
+  }));
+  if (!gh.people.length) box.replaceChildren(Object.assign(document.createElement('li'), { textContent: 'Nobody yet.' }));
+}
 // The invite form says when it made a new link.
 document.addEventListener('ps:invited', () => { load(); });
 

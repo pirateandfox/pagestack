@@ -1,11 +1,12 @@
 // Admins only.
-// GET    /api/editor/users                 -> { users, invites }
+// GET    /api/editor/users                 -> { users, invites, github }   (github: who can sign in with GitHub, or null)
 // PATCH  /api/editor/users { id, role }    -> changes a role
 // DELETE /api/editor/users { id }          -> removes a person; their sessions end within seconds
 // DELETE /api/editor/users { credential }  -> removes one passkey
 // DELETE /api/editor/users { invite }      -> withdraws an unused invite link
 import type { APIRoute } from 'astro';
-import { githubSignIn } from '../../server/state';
+import { githubSignIn, githubToken, siteRepo } from '../../server/state';
+import { apiHeaders } from '../../core/githubapp';
 import { bad, editorOf, isAdmin, json, loadUsers, named, opts, updateUsers } from '../../server/context';
 import { pendingInvites, publicUsers, removeCredential, removeUser, setRole, withdrawInvite, type Role, type UsersFile } from '../../core/users';
 export const prerender = false;
@@ -16,7 +17,28 @@ const message = (who: { id: string; name: string } | undefined, what: string, lo
   `${what} ${(who && named(who)) ?? 'unknown'} (site editor)\n\nBy ${named(editorOf(locals)) ?? 'unknown'}`;
 const view = (file: UsersFile) => ({ users: publicUsers(file), invites: pendingInvites(file) });
 
-export const GET: APIRoute = async ({ locals }) => guard(locals) ?? json(view(await loadUsers()));
+export const GET: APIRoute = async ({ locals }) => guard(locals) ?? json({ ...view(await loadUsers()), github: await githubPeople(locals) });
+
+/**
+ * People who can sign in with GitHub: everyone with write access to the repository, read from
+ * GitHub each time (GitHub is where they're added and removed). Null when GitHub sign-in is off;
+ * `error` when GitHub couldn't be asked.
+ */
+async function githubPeople(locals: unknown): Promise<{ people: { login: string; url: string; admin: boolean; you: boolean }[]; error?: string } | null> {
+  if (!(await githubSignIn().catch(() => false))) return null;
+  const repo = siteRepo();
+  if (!repo) return null;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/collaborators?affiliation=all&per_page=100`, { headers: apiHeaders(await githubToken()) });
+    if (!res.ok) return { people: [], error: `GitHub answered ${res.status}.` };
+    const me = editorOf(locals)?.id;
+    const list = await res.json() as { id: number; login: string; html_url: string; permissions?: { push?: boolean; admin?: boolean } }[];
+    return {
+      people: list.filter((c) => c.permissions?.push || c.permissions?.admin)
+        .map((c) => ({ login: c.login, url: c.html_url, admin: !!c.permissions?.admin, you: me === `gh:${c.id}` })),
+    };
+  } catch { return { people: [], error: 'GitHub could not be reached.' }; }
+}
 
 export const PATCH: APIRoute = async ({ request, locals }) => {
   const denied = guard(locals); if (denied) return denied;
