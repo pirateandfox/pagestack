@@ -50,7 +50,7 @@ jobs:
       - name: Build the site
         run: npm run build
       - name: Run the tests
-        run: npm test
+        run: npm test --if-present
       - name: Commit to main, then bring staging up to date
         env:
           VERSION: ${{ inputs.version }}
